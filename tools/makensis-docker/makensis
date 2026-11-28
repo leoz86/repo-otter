@@ -1,0 +1,19 @@
+#!/bin/sh
+# A stand-in for makensis that compiles in a container.
+#
+# The makensis of Homebrew (NSIS 3.13) throws std::bad_alloc on macOS 27
+# with arm64, on every script, even an empty one. The compiler of the
+# container writes the same installer, so it is used instead.
+#
+# The same folders are mounted in the container, so the script and the
+# installer are in the same place inside and outside of it.
+set -e
+
+IMAGE="${NSIS_IMAGE:-nsis-local}"
+
+exec docker run --rm \
+  -v /Users:/Users \
+  -v /var/folders:/var/folders \
+  -v /tmp:/tmp \
+  -w "$(pwd)" \
+  "$IMAGE" makensis "$@"

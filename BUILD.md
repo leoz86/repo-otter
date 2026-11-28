@@ -1,0 +1,121 @@
+# 跨平台构建
+
+MyGo 不需要 cgo，所以**任何一个平台都能在任意一台机器上编出来**。一台 Mac 就能出 macOS、Windows、Linux 三份产物。
+
+## 平台与产物
+
+| 平台 | 产物 | 备注 |
+|---|---|---|
+| `darwin/arm64` | `RepoOtter.app` + `repo-otter-<版本>-arm64.dmg` | 签名与公证只能在 macOS 上做 |
+| `windows/amd64`、`windows/arm64` | `RepoOtter.exe` + `repo-otter-setup-<版本>-<arch>.exe` | 安装包由 NSIS 编译器生成；运行时用系统的 WebView2 |
+| `linux/amd64`、`linux/arm64` | 可执行文件、`.desktop`、`install.sh`、`.tar.gz`、`.deb`、`.rpm`、`PKGBUILD` | 运行时用系统的 WebKitGTK |
+
+产物都落在 `build/<平台>-<架构>/` 下。
+
+## 一键构建
+
+```sh
+tools/build-all.sh                       # 全部平台
+PLATFORMS=darwin/arm64 tools/build-all.sh # 只出 macOS
+tools/build-all.sh -skip-dmg             # 额外的参数原样传给 mygo build
+```
+
+脚本会做三件事：把 Go 切到本机版本管理器里的那版、准备 NSIS 编译器（容器）、然后调用 `mygo build`。
+
+### 定版本号
+
+版本号写在 `mygo.config.ts` 里，`mygo build` 用它给产物命名，应用里显示的也是它。打包脚本可以改：
+
+```sh
+tools/build-all.sh --version 0.2.0        # 改版本号再编
+tools/build-all.sh --version 0.1.0-beta   # beta 版
+tools/build-all.sh --version 0.2.0 --tag  # 编完打上 v0.2.0 标签
+```
+
+`--version` 会先把版本号写进 `mygo.config.ts`（改完记得提交），再开始编译；`--tag` 在编译成功后给当前提交打上 `v<版本号>` 标签。不给 `--version` 时，就用 `mygo.config.ts` 里已经写着的那个。
+
+## 手工构建
+
+```sh
+bunx mygo build -platform darwin/arm64,windows/amd64,windows/arm64,linux/amd64,linux/arm64
+```
+
+`-platform` 收的是 `GOOS/GOARCH`，可以逗号分隔；`web` 表示编成浏览器里的站点（`build/web/`）。
+
+## Windows 安装包：NSIS 的坑
+
+Windows 的 `.exe` 安装包由 NSIS 的 `makensis` 生成。**makensis 本身是跨平台的**（Windows / Linux / macOS 都能编 Windows 安装包），Homebrew 上也有 macOS 的版本：
+
+```sh
+brew install makensis   # NSIS 3.13
+```
+
+但 **NSIS 3.13 在 macOS 27 + arm64 上编译任何脚本都会崩**，连空脚本也一样：
+
+```
+Processed 1 file, writing output (x86-unicode):
+libc++abi: terminating due to uncaught exception of type std::bad_alloc: std::bad_alloc
+```
+
+崩在 `Generating language tables...` 这一步，用源码重编（`brew reinstall --build-from-source`）也一样。这是 NSIS 3.13 与这个 macOS 的兼容问题，不是「mac 编不了 Windows 安装包」。
+
+绕过去的办法是**用容器里的 NSIS**（`tools/makensis-docker/`）：一个 Debian + NSIS 3.11 的镜像，加一个把 `makensis` 调用转进容器的脚本，目录按同一路径挂载，脚本和产物的位置内外一致。
+
+```sh
+docker build -t nsis-local tools/makensis-docker
+PATH="$PWD/tools/makensis-docker:$PATH" bunx mygo build -platform windows/amd64
+```
+
+`tools/build-all.sh` 已经把这一步包在里面了。
+
+## 运行时的依赖
+
+| 平台 | 需要什么 | 备注 |
+|---|---|---|
+| macOS | macOS 12 或更新的系统 WebView | |
+| Windows | Edge WebView2 运行时 | Windows 10 / 11 自带 |
+| Linux | `webkit2gtk-4.1`（GTK） | `.deb` / `.rpm` 已写进依赖；源码装的系统要自己装 |
+
+Linux 上跑起来要 WebKitGTK。装法：
+
+```sh
+sudo apt-get install webkit2gtk-4.1
+```
+
+## 签名
+
+| 平台 | 工具 | 说明 |
+|---|---|---|
+| macOS | `codesign` + `notarytool` | 需要 Developer ID；`mygo.config.ts` 里设 `macos.signingIdentity` 与 `macos.notarize` |
+| Windows | `osslsigncode` | 可选；不签的话 SmartScreen 会拦一下 |
+| Linux | 发行版自己的签名机制 | `.deb` / `.rpm` 靠包管理器那边的密钥 |
+
+## 验证
+
+**编译能过**：
+
+```sh
+GOOS=windows GOARCH=amd64 go build -o /dev/null .
+GOOS=linux GOARCH=arm64 go build -o /dev/null .
+```
+
+**产物是对的东西**：
+
+```sh
+file build/windows-amd64/repo-otter-setup-*.exe   # PE32 … Nullsoft Installer
+file build/linux-amd64/repo-otter                   # ELF 64-bit
+```
+
+**Linux 上真的能画出来**（容器里跑，截图存到本地）：
+
+```sh
+docker run --rm --platform linux/amd64 -v /Users:/Users debian:stable bash -c '
+  apt-get update -qq && apt-get install -y -qq webkit2gtk-4.1 xvfb dbus-x11 imagemagick fonts-noto-cjk
+  cd /Users/'"$USER"'/path/to/repo-otter/build/linux-amd64
+  xvfb-run -a -s "-screen 0 1280x820x24" bash -c "./repo-otter >/dev/null 2>&1 &
+  sleep 12; import -window root shot-linux.png; kill %1"'
+```
+
+**Windows 的编辑器探测**：路径在 `editors.go` 的 `knownEditor` 里，Windows 用 `WinPaths`（可写 `%LOCALAPPDATA%` 这类变量）和 JetBrains 系的 `Product` / `Exe` 字段。判定逻辑在 `windowsEditorPath`，测试在 `editors_windows_test.go`。
+
+Linux 上目前**只查 PATH**（`lookEditor` 里没有 `windows` 那样的分支），编辑器装在 `/opt`、`/usr/share` 之类的地方时会认不出来。要补的话照 Windows 那套加一个 `LinuxPaths` 就行。

@@ -1,0 +1,19 @@
+node_modules/
+/dist/
+/build/
+/.mygo/
+mygo_windows_*.syso
+
+# The binaries `go build` leaves in the project root.
+/repo-otter
+/repo-scanner
+
+# The files the tools of the desktop leave behind.
+.DS_Store
+
+# The images that are dropped in while working, and the local skills.
+/.qoder-input-images/
+/.agents/
+
+# The copies of the settings of the app that are kept aside.
+/backups/
