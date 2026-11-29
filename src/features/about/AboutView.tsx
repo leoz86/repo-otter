@@ -4,8 +4,10 @@ import {
   ChartPie,
   CheckSquare,
   ExternalLink,
+  CodeXml,
   FolderSearch,
   FolderTree,
+  Globe,
   History,
   Languages,
   Layers,
@@ -21,6 +23,7 @@ import { useEffect, useState } from "react";
 import { useI18n } from "../../i18n";
 import { RepoService, type UpdateInfo, type VersionRecord } from "../../mygo";
 import { errorMessage } from "../../lib/format";
+import { notesBy } from "../../lib/versions";
 import type { MessageKey } from "../../lib/i18n";
 import { cx } from "../../components/ui";
 
@@ -155,6 +158,12 @@ interface Props {
   version: string;
 }
 
+/** REPO is where the source code of the app lives. */
+const REPO = "https://github.com/leoz86/repo-otter";
+
+/** SITE is the website of the app. */
+const SITE = "https://repootter.dev";
+
 /** AboutView tells what the app does, and what it is made of. */
 export function AboutView({ version }: Props) {
   const { t } = useI18n();
@@ -215,30 +224,30 @@ export function AboutView({ version }: Props) {
             <p className="mt-1 max-w-3xl text-[12px] leading-6 text-muted">
               {t("aboutOffline")}
             </p>
+            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+              <button
+                onClick={() => void RepoService.openExternal(REPO)}
+                title={REPO}
+                className="flex w-fit items-center gap-1.5 rounded-md text-[12px] text-muted transition hover:text-accent"
+              >
+                <CodeXml size={13} />
+                <span className="text-faint">{t("aboutRepo")}</span>
+                <span className="font-mono">github.com/leoz86/repo-otter</span>
+                <ExternalLink size={10} className="text-faint" />
+              </button>
+              <button
+                onClick={() => void RepoService.openExternal(SITE)}
+                title={SITE}
+                className="flex w-fit items-center gap-1.5 rounded-md text-[12px] text-muted transition hover:text-accent"
+              >
+                <Globe size={13} />
+                <span className="text-faint">{t("aboutWebsite")}</span>
+                <span className="font-mono">repootter.dev</span>
+                <ExternalLink size={10} className="text-faint" />
+              </button>
+            </div>
           </div>
         </header>
-
-        <section>
-          <h2 className="pb-3 text-[10px] font-semibold tracking-wider text-faint uppercase">
-            {t("aboutFeatures")}
-          </h2>
-          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-            {FEATURES.map((feature) => (
-              <div
-                key={feature.key}
-                className="rounded-lg border border-line bg-panel px-3 py-2.5"
-              >
-                <div className="flex items-center gap-1.5">
-                  <feature.Icon size={12} className="shrink-0 text-accent" />
-                  <span className="truncate text-[12px] font-medium text-ink">
-                    {t(feature.title)}
-                  </span>
-                </div>
-                <p className="mt-1 text-[11px] leading-5 text-muted">{t(feature.key)}</p>
-              </div>
-            ))}
-          </div>
-        </section>
 
         <section>
           <h2 className="pb-3 text-[10px] font-semibold tracking-wider text-faint uppercase">
@@ -255,18 +264,19 @@ export function AboutView({ version }: Props) {
                 )}
               </div>
             )}
-            {current && current.notes.length > 0 && (
-              <ul className="mt-1.5 space-y-0.5">
-                {current.notes.map((note) => (
-                  <li
-                    key={note}
-                    className="text-[11px] leading-5 text-muted"
-                  >
-                    {note}
-                  </li>
-                ))}
-              </ul>
-            )}
+            {current &&
+              notesBy(current.notes).map((group) => (
+                <div key={group.key} className="mt-1.5">
+                  <div className="text-[10px] text-faint">{group.label}</div>
+                  <ul className="space-y-0.5">
+                    {group.notes.map((note) => (
+                      <li key={note} className="text-[11px] leading-5 text-muted">
+                        {note}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <button
                 onClick={() => void checkUpdate()}
@@ -292,20 +302,46 @@ export function AboutView({ version }: Props) {
                 </button>
               )}
             </div>
-            {update?.newer && update.notes.length > 0 && (
-              <ul className="mt-1.5 space-y-0.5">
-                {update.notes.map((note) => (
-                  <li key={note} className="text-[11px] leading-5 text-muted">
-                    {note}
-                  </li>
-                ))}
-              </ul>
-            )}
+            {update?.newer &&
+              notesBy(update.notes).map((group) => (
+                <div key={group.key} className="mt-1.5">
+                  <div className="text-[10px] text-faint">{group.label}</div>
+                  <ul className="space-y-0.5">
+                    {group.notes.map((note) => (
+                      <li key={note} className="text-[11px] leading-5 text-muted">
+                        {note}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
             {updateError && (
               <p className="mt-1.5 text-[11px] leading-5 text-danger">
                 {t("aboutUpdateFailed", { error: updateError })}
               </p>
             )}
+          </div>
+        </section>
+
+        <section>
+          <h2 className="pb-3 text-[10px] font-semibold tracking-wider text-faint uppercase">
+            {t("aboutFeatures")}
+          </h2>
+          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {FEATURES.map((feature) => (
+              <div
+                key={feature.key}
+                className="rounded-lg border border-line bg-panel px-3 py-2.5"
+              >
+                <div className="flex items-center gap-1.5">
+                  <feature.Icon size={12} className="shrink-0 text-accent" />
+                  <span className="truncate text-[12px] font-medium text-ink">
+                    {t(feature.title)}
+                  </span>
+                </div>
+                <p className="mt-1 text-[11px] leading-5 text-muted">{t(feature.key)}</p>
+              </div>
+            ))}
           </div>
         </section>
 

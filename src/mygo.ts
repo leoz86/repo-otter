@@ -582,8 +582,8 @@ export interface UpdateInfo {
   newer: boolean;
   /** Date is the day the newest version was published. */
   date: string;
-  /** Notes say what the newest version brings. */
-  notes: string[];
+  /** Notes say what the newest version brings, by language. */
+  notes: Record<string, string[]>;
   /** URL is where the installers are. */
   url: string;
 }
@@ -602,8 +602,8 @@ export interface VersionRelease {
   version: string;
   /** Date is the day it was published. */
   date: string;
-  /** Notes say what the version brings. */
-  notes: string[];
+  /** Notes say what the version brings, by language. */
+  notes: Record<string, string[]>;
 }
 
 // ---- Services ----

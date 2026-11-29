@@ -146,7 +146,7 @@ if not known:
     releases.insert(0, {
         "version": version,
         "date": datetime.date.today().isoformat(),
-        "notes": [],
+        "notes": {},
     })
     record["releases"] = releases
     with open(path, "w", encoding="utf-8") as f:
@@ -193,11 +193,11 @@ import sys
 version, path = sys.argv[1], sys.argv[2]
 with open(path, encoding="utf-8") as f:
     record = json.load(f)
-notes = []
+notes = {}
 for release in record.get("releases", []):
     if release.get("version") == version:
-        notes = release.get("notes") or []
-sys.exit(0 if notes else 1)
+        notes = release.get("notes") or {}
+sys.exit(0 if any(notes.values()) else 1)
 PYNOTES
 then
   NOTES=$(mktemp)
@@ -208,14 +208,21 @@ import sys
 version, path, out = sys.argv[1], sys.argv[2], sys.argv[3]
 with open(path, encoding="utf-8") as f:
     record = json.load(f)
-notes = []
+notes = {}
 date = ""
 for release in record.get("releases", []):
     if release.get("version") == version:
-        notes = release.get("notes") or []
+        notes = release.get("notes") or {}
         date = release.get("date") or ""
+# 中文优先，没有中文就用英文。
+text = notes.get("zh-CN") or notes.get("en-US") or []
+if not text:
+    for value in notes.values():
+        if value:
+            text = value
+            break
 lines = [f"獭库 RepoOtter {version}", ""]
-for note in notes:
+for note in text:
     lines.append(f"- {note}")
 if date:
     lines += ["", f"发布于 {date}。"]
@@ -257,7 +264,20 @@ if [ "$DO_R2" = 1 ]; then
   for file in $artifacts; do
     name=$(basename "$file")
     type=$(content_type "$name")
-    run $WRANGLER r2 object put "$R2_BUCKET/$name" --remote --file "$file" --content-type "$type"
+    # Sometimes the upload hangs halfway. It is tried again once before
+    # giving up.
+    uploaded=0
+    for try in 1 2; do
+      if run $WRANGLER r2 object put "$R2_BUCKET/$name" --remote --file "$file" --content-type "$type"; then
+        uploaded=1
+        break
+      fi
+      echo "   $name 没有传上去，再试一次"
+    done
+    if [ "$uploaded" = 0 ]; then
+      echo "   $name 传不上去，先停在这里" >&2
+      exit 1
+    fi
   done
   echo "   下载地址：$R2_PUBLIC_URL/<文件名>"
 

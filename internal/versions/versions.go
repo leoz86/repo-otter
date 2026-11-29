@@ -27,8 +27,35 @@ type Release struct {
 	Version string `json:"version"`
 	// Date is the day it was published, as 2026-11-29.
 	Date string `json:"date"`
-	// Notes say what the version brings.
-	Notes []string `json:"notes"`
+	// Notes say what the version brings, in every language they are
+	// written in. Chinese and English are there from the start.
+	Notes map[string][]string `json:"notes"`
+}
+
+// NotesFor gives the notes of a release in one language. The language
+// that is asked for comes first; then Chinese for the other Chinese
+// languages, then English, and then whatever there is.
+func (r Release) NotesFor(lang string) []string {
+	if notes, ok := r.Notes[lang]; ok && len(notes) > 0 {
+		return notes
+	}
+	if strings.HasPrefix(lang, "zh") {
+		if notes, ok := r.Notes["zh-CN"]; ok && len(notes) > 0 {
+			return notes
+		}
+	}
+	if notes, ok := r.Notes["en-US"]; ok && len(notes) > 0 {
+		return notes
+	}
+	if notes, ok := r.Notes["zh-CN"]; ok && len(notes) > 0 {
+		return notes
+	}
+	for _, notes := range r.Notes {
+		if len(notes) > 0 {
+			return notes
+		}
+	}
+	return nil
 }
 
 // Record is the whole record: the latest version, and every one of them.
@@ -55,6 +82,15 @@ func Parse(data []byte) (Record, error) {
 		return Record{}, fmt.Errorf("版本记录读不出来：%w", err)
 	}
 	return record, nil
+}
+
+// NotesFor gives the notes of one version in one language.
+func (r Record) NotesFor(version, lang string) []string {
+	release, ok := r.Release(version)
+	if !ok {
+		return nil
+	}
+	return release.NotesFor(lang)
 }
 
 // Release finds the record of one version.

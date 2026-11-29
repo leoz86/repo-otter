@@ -597,8 +597,8 @@ type VersionRelease struct {
 	Version string `json:"version"`
 	// Date is the day it was published.
 	Date string `json:"date"`
-	// Notes say what the version brings.
-	Notes []string `json:"notes"`
+	// Notes say what the version brings, by language.
+	Notes map[string][]string `json:"notes"`
 }
 
 // VersionRecord is the record of the versions that were published.
@@ -620,8 +620,8 @@ type UpdateInfo struct {
 	Newer bool `json:"newer"`
 	// Date is the day the newest version was published.
 	Date string `json:"date"`
-	// Notes say what the newest version brings.
-	Notes []string `json:"notes"`
+	// Notes say what the newest version brings, by language.
+	Notes map[string][]string `json:"notes"`
 	// URL is where the installers are.
 	URL string `json:"url"`
 }
