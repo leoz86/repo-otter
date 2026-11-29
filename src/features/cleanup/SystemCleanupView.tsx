@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { FolderOpen, HardDrive, RefreshCw, X } from "lucide-react";
+import { ChevronDown, ChevronRight, FolderOpen, HardDrive, RefreshCw } from "lucide-react";
 import type { ReclaimReport } from "../../mygo";
 import { useI18n } from "../../i18n";
 import { cacheLabel } from "../../lib/labels";
@@ -94,10 +94,11 @@ export function SystemCleanupView({ report, onRunReclaim, onReveal }: Props) {
                         <span className="shrink-0 text-[12px] tabular-nums text-muted">
                           {formatBytes(group.reclaim)}
                         </span>
-                        <X
-                          size={12}
-                          className={cx("shrink-0 text-faint transition", isOpen && "rotate-45")}
-                        />
+                        {isOpen ? (
+                          <ChevronDown size={12} className="shrink-0 text-faint" />
+                        ) : (
+                          <ChevronRight size={12} className="shrink-0 text-faint" />
+                        )}
                       </button>
                       {isOpen && (
                         <div className="pb-2 pl-1">
