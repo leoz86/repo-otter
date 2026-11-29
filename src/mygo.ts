@@ -569,6 +569,43 @@ export interface TagRule {
   matches: number;
 }
 
+/**
+ * UpdateInfo says whether there is a version that is newer than the one
+ * that runs.
+ */
+export interface UpdateInfo {
+  /** Current is the version that runs. */
+  current: string;
+  /** Latest is the newest version that was published. */
+  latest: string;
+  /** Newer tells whether the newest one is newer than this one. */
+  newer: boolean;
+  /** Date is the day the newest version was published. */
+  date: string;
+  /** Notes say what the newest version brings. */
+  notes: string[];
+  /** URL is where the installers are. */
+  url: string;
+}
+
+/** VersionRecord is the record of the versions that were published. */
+export interface VersionRecord {
+  /** Latest is the version that is out now. */
+  latest: string;
+  /** Releases are the published versions, newest first. */
+  releases: VersionRelease[];
+}
+
+/** VersionRelease is one published version. */
+export interface VersionRelease {
+  /** Version is the number of the release, such as 0.1.0-beta. */
+  version: string;
+  /** Date is the day it was published. */
+  date: string;
+  /** Notes say what the version brings. */
+  notes: string[];
+}
+
 // ---- Services ----
 
 /** RepoService is what the frontend calls. */
@@ -592,6 +629,14 @@ export const RepoService = {
   cancelReclaim: bind<[], void>("RepoService.CancelReclaim", () => []),
   /** CancelScan stops the scan that runs. */
   cancelScan: bind<[], void>("RepoService.CancelScan", () => []),
+  /**
+   * CheckUpdate asks the website for the record of the versions, and says
+   * whether one of them is newer than the one that runs.
+   *
+   * It is the only thing the app ever asks of the network, and it is only
+   * done when the user asks for it.
+   */
+  checkUpdate: bind<[], UpdateInfo>("RepoService.CheckUpdate", () => []),
   /** CreateTag adds a label of the user's own. */
   createTag: bind<[string, string, string], Tag>("RepoService.CreateTag", (name: string, color: string, icon: string) => [name, color, icon]),
   /** DeleteTag takes a label away, and clears it from the projects that have it. */
@@ -695,6 +740,11 @@ export const RepoService = {
   tags: bind<[], Tag[]>("RepoService.Tags", () => []),
   /** UpdateTag changes the color and the icon of a label. */
   updateTag: bind<[string, string, string], Tag>("RepoService.UpdateTag", (name: string, color: string, icon: string) => [name, color, icon]),
+  /**
+   * Versions returns the record of the versions that is written into the
+   * app: what this version is about, and what came before it.
+   */
+  versions: bind<[], VersionRecord>("RepoService.Versions", () => []),
 } as const;
 
 // ---- Events ----

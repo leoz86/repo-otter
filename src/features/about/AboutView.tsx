@@ -17,7 +17,10 @@ import {
   Wand2,
   type LucideIcon,
 } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useI18n } from "../../i18n";
+import { RepoService, type UpdateInfo, type VersionRecord } from "../../mygo";
+import { errorMessage } from "../../lib/format";
 import type { MessageKey } from "../../lib/i18n";
 import { cx } from "../../components/ui";
 
@@ -155,6 +158,43 @@ interface Props {
 /** AboutView tells what the app does, and what it is made of. */
 export function AboutView({ version }: Props) {
   const { t } = useI18n();
+  // The record of the versions is written into the app.
+  const [record, setRecord] = useState<VersionRecord | null>(null);
+  // What the check for a newer version found.
+  const [update, setUpdate] = useState<UpdateInfo | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [updateError, setUpdateError] = useState("");
+
+  useEffect(() => {
+    let alive = true;
+    RepoService.versions()
+      .then((r) => {
+        if (alive) setRecord(r);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // The notes of the version that runs.
+  const current =
+    record?.releases.find((release) => release.version === version) ??
+    record?.releases[0];
+
+  // checkUpdate asks the website whether there is something newer. It is
+  // the only time the app goes to the network.
+  const checkUpdate = async () => {
+    setChecking(true);
+    setUpdateError("");
+    try {
+      setUpdate(await RepoService.checkUpdate());
+    } catch (e) {
+      setUpdateError(errorMessage(e));
+    } finally {
+      setChecking(false);
+    }
+  };
 
   return (
     <div className="min-w-0 flex-1 overflow-y-auto">
@@ -197,6 +237,75 @@ export function AboutView({ version }: Props) {
                 <p className="mt-1 text-[11px] leading-5 text-muted">{t(feature.key)}</p>
               </div>
             ))}
+          </div>
+        </section>
+
+        <section>
+          <h2 className="pb-3 text-[10px] font-semibold tracking-wider text-faint uppercase">
+            {t("aboutVersions")}
+          </h2>
+          <div className="rounded-lg border border-line bg-panel px-3 py-2.5">
+            {current && (
+              <div className="flex items-baseline gap-2">
+                <span className="text-[12px] font-medium text-ink">
+                  {current.version}
+                </span>
+                {current.date && (
+                  <span className="text-[10px] text-faint">{current.date}</span>
+                )}
+              </div>
+            )}
+            {current && current.notes.length > 0 && (
+              <ul className="mt-1.5 space-y-0.5">
+                {current.notes.map((note) => (
+                  <li
+                    key={note}
+                    className="text-[11px] leading-5 text-muted"
+                  >
+                    {note}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <button
+                onClick={() => void checkUpdate()}
+                disabled={checking}
+                className="rounded-md border border-line px-2 py-1 text-[11px] text-muted transition hover:border-accent hover:text-accent disabled:opacity-50"
+              >
+                {checking ? t("aboutChecking") : t("aboutCheckUpdate")}
+              </button>
+              {update && !update.newer && (
+                <span className="text-[11px] text-faint">{t("aboutUpToDate")}</span>
+              )}
+              {update?.newer && (
+                <span className="text-[11px] text-accent">
+                  {t("aboutNewVersion", { version: update.latest })}
+                </span>
+              )}
+              {update?.newer && (
+                <button
+                  onClick={() => void RepoService.openExternal(update.url)}
+                  className="rounded-md bg-accent-soft px-2 py-1 text-[11px] text-accent transition hover:bg-accent hover:text-white"
+                >
+                  {t("aboutDownload")}
+                </button>
+              )}
+            </div>
+            {update?.newer && update.notes.length > 0 && (
+              <ul className="mt-1.5 space-y-0.5">
+                {update.notes.map((note) => (
+                  <li key={note} className="text-[11px] leading-5 text-muted">
+                    {note}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {updateError && (
+              <p className="mt-1.5 text-[11px] leading-5 text-danger">
+                {t("aboutUpdateFailed", { error: updateError })}
+              </p>
+            )}
           </div>
         </section>
 

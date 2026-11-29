@@ -126,6 +126,8 @@
 
 应用内「关于」页（顶部切换）列出了产品功能，以及它所用的开源项目与库、各自的许可与用途。
 
+「关于」页还有**版本记录**：这一版的更新说明，以及一个「检查更新」按钮——按下去才会联网一次，问官网有没有更新的版本。这是 app 唯一一次主动联网。
+
 ## 技术选型
 
 | | |
@@ -223,6 +225,21 @@ src/                       React 前端
 - git 历史展示、合并记录、分支对比
 - push / pull
 - 建议用 [go-git/v5](https://github.com/go-git/go-git/v5)
+
+## 版本记录
+
+每次发布的说明写在 `internal/versions/versions.json` 里——一个文件，官网的「版本记录」区块、app 的「关于」页和「检查更新」读的都是它。
+
+```json
+{
+  "latest": "0.1.0-beta",
+  "releases": [
+    { "version": "0.1.0-beta", "date": "2026-11-29", "notes": ["这一版带来了什么"] }
+  ]
+}
+```
+
+发布时 `tools/publish.sh` 会把它传到 `static.repootter.dev/versions.json`，官网和 app 就都能看到最新的一版。详见 [BUILD.md](BUILD.md#发布)。
 
 ## 许可
 

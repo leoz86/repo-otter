@@ -7,8 +7,13 @@
 #   tools/build-all.sh                       # every platform
 #   tools/build-all.sh --version 0.2.0       # a version of your own
 #   tools/build-all.sh --version 0.1.0-beta --tag
+#   tools/build-all.sh --version 0.1.0-beta --publish
 #   PLATFORMS=darwin/arm64 tools/build-all.sh
 #   tools/build-all.sh -skip-dmg             # the flags go to `mygo build`
+#
+# With --publish the artifacts go out right after the build: to the R2
+# bucket, and to GitHub as a release. The publishing itself lives in
+# tools/publish.sh, which can also be run on its own.
 #
 # The version lives in mygo.config.ts. It is written there before the
 # build, so the numbers in the file names of the artifacts and the number
@@ -24,6 +29,9 @@ ROOT=$(pwd)
 
 VERSION=""
 TAG=""
+PUBLISH=""
+NOTES_FILE=""
+DRY_RUN=""
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -37,6 +45,18 @@ while [ $# -gt 0 ]; do
       ;;
     --tag)
       TAG=1
+      shift
+      ;;
+    --publish)
+      PUBLISH=1
+      shift
+      ;;
+    --notes-file)
+      NOTES_FILE="$2"
+      shift 2
+      ;;
+    --dry-run)
+      DRY_RUN=1
       shift
       ;;
     *)
@@ -109,3 +129,13 @@ for dir in "$ROOT"/build/*/; do
   echo "$(basename "$dir"):"
   ls -1 "$dir" | sed 's/^/  /'
 done
+
+# The artifacts go out to the R2 bucket and to GitHub.
+if [ -n "$PUBLISH" ]; then
+  echo
+  if [ -n "$NOTES_FILE" ]; then
+    sh "$ROOT/tools/publish.sh" --version "$CURRENT" --notes-file "$NOTES_FILE" ${DRY_RUN:+--dry-run}
+  else
+    sh "$ROOT/tools/publish.sh" --version "$CURRENT" ${DRY_RUN:+--dry-run}
+  fi
+fi

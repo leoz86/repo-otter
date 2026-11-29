@@ -590,3 +590,38 @@ func Dedupe(items []string) []string {
 func TrimSpace(s string) string {
 	return strings.TrimSpace(s)
 }
+
+// VersionRelease is one published version.
+type VersionRelease struct {
+	// Version is the number of the release, such as 0.1.0-beta.
+	Version string `json:"version"`
+	// Date is the day it was published.
+	Date string `json:"date"`
+	// Notes say what the version brings.
+	Notes []string `json:"notes"`
+}
+
+// VersionRecord is the record of the versions that were published.
+type VersionRecord struct {
+	// Latest is the version that is out now.
+	Latest string `json:"latest"`
+	// Releases are the published versions, newest first.
+	Releases []VersionRelease `json:"releases"`
+}
+
+// UpdateInfo says whether there is a version that is newer than the one
+// that runs.
+type UpdateInfo struct {
+	// Current is the version that runs.
+	Current string `json:"current"`
+	// Latest is the newest version that was published.
+	Latest string `json:"latest"`
+	// Newer tells whether the newest one is newer than this one.
+	Newer bool `json:"newer"`
+	// Date is the day the newest version was published.
+	Date string `json:"date"`
+	// Notes say what the newest version brings.
+	Notes []string `json:"notes"`
+	// URL is where the installers are.
+	URL string `json:"url"`
+}

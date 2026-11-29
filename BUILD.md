@@ -34,6 +34,37 @@ tools/build-all.sh --version 0.2.0 --tag  # 编完打上 v0.2.0 标签
 
 `--version` 会先把版本号写进 `mygo.config.ts`（改完记得提交），再开始编译；`--tag` 在编译成功后给当前提交打上 `v<版本号>` 标签。不给 `--version` 时，就用 `mygo.config.ts` 里已经写着的那个。
 
+## 发布
+
+打包完了可以把产物直接发出去：上传到 Cloudflare R2，并在 GitHub 上建一个 Release。
+
+```sh
+tools/build-all.sh --version 0.2.0 --publish     # 编完直接发
+tools/publish.sh --version 0.2.0                  # 只发，不重编
+tools/publish.sh --version 0.2.0 --only r2        # 只发 R2
+tools/publish.sh --version 0.2.0 --dry-run        # 只说要做什么
+```
+
+`tools/publish.sh` 做三件事：
+
+1. 把 `build/` 里的安装包传上去：`repo-otter-releases` 桶（官网的 `releases.repootter.dev` 就是它）。
+2. 把版本记录 `internal/versions/versions.json` 传上去：`repootter-files` 桶（`static.repootter.dev/versions.json`）。官网的「版本记录」区块和 app 的「检查更新」读的都是这一个文件。
+3. 在 GitHub 上建（或更新）`v<版本号>` 这个 Release，把安装包和版本记录一起挂上去。
+
+版本记录里没有这一版时，脚本会补一条（日期是今天，更新说明留空），并提醒补上说明。发布说明正文默认取版本记录里的那几条。
+
+去哪里发，可以改环境变量：
+
+| 变量 | 默认 | 说明 |
+|---|---|---|
+| `R2_BUCKET` | `repootter-releases` | 安装包去的桶 |
+| `R2_PUBLIC_URL` | `https://releases.repootter.dev` | 下载地址 |
+| `R2_FILES_BUCKET` | `repootter-files` | 版本记录去的桶 |
+| `GH_REPO` | 取自 git remote | GitHub 仓库 |
+| `WRANGLER` | `npx --yes wrangler@latest` | wrangler 命令 |
+
+> wrangler 的 `r2 object put` **默认传到本地 MinIO**，上传到云端必须带 `--remote`；脚本已经带上了。
+
 ## 手工构建
 
 ```sh

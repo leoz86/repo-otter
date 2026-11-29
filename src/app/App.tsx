@@ -36,6 +36,7 @@ import { ScanStatus } from "../features/scan/ScanStatus";
 import { TagRulesModal } from "../features/tags/TagRulesModal";
 import { TagEditorModal } from "../features/tags/TagEditorModal";
 import { RemoveFolderModal } from "../features/scan/ConfirmModal";
+import { underDir } from "../lib/paths";
 import { I18nProvider, type Theme } from "../i18n";
 import { translate, type Lang, type MessageKey } from "../lib/i18n";
 import { errorMessage } from "../lib/format";
@@ -136,7 +137,7 @@ export default function App() {
     setScanDone(null);
     // Only the projects of the directories that are scanned are shown while
     // the scan goes on; the others stay where they are.
-    const kept = root ? projects.filter((p) => p.path.startsWith(`${root}/`)) : [];
+    const kept = root ? projects.filter((p) => underDir(p.path, root)) : [];
     setProjects(kept);
     try {
       const channel = new Channel<Project>();
@@ -279,9 +280,8 @@ export default function App() {
       await RepoService.removeRoot(root.path);
       setRoots(await RepoService.roots());
       // 这个目录下的项目也不再属于这个应用了。
-      const prefix = `${root.path}/`;
       setProjects((current) =>
-        current.filter((p) => p.path !== root.path && !p.path.startsWith(prefix)),
+        current.filter((p) => !underDir(p.path, root.path)),
       );
     } catch (e) {
       setError(message(e));
@@ -474,8 +474,7 @@ export default function App() {
   const scoped = useMemo(() => {
     let list = projects;
     if (scope) {
-      const prefix = `${scope}/`;
-      list = list.filter((p) => p.path === scope || p.path.startsWith(prefix));
+      list = list.filter((p) => underDir(p.path, scope));
     }
     if (activeTags.length) {
       list = list.filter((p) => activeTags.every((t) => p.tags.includes(t)));
