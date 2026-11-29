@@ -1,4 +1,22 @@
-import { ExternalLink } from "lucide-react";
+import type { ReactNode } from "react";
+import {
+  Activity,
+  ChartPie,
+  CheckSquare,
+  ExternalLink,
+  FolderSearch,
+  FolderTree,
+  History,
+  Languages,
+  Layers,
+  Pin,
+  Sparkles,
+  StickyNote,
+  Tags,
+  Undo2,
+  Wand2,
+  type LucideIcon,
+} from "lucide-react";
 import { useI18n } from "../../i18n";
 import type { MessageKey } from "../../lib/i18n";
 import { cx } from "../../components/ui";
@@ -112,22 +130,22 @@ const GROUPS: { title: MessageKey; items: Library[] }[] = [
   },
 ];
 
-/** The features the app has. */
-const FEATURES: MessageKey[] = [
-  "aboutFeatureScan",
-  "aboutFeatureSpace",
-  "aboutFeatureReclaim",
-  "aboutFeatureCleanup",
-  "aboutFeatureStack",
-  "aboutFeatureTree",
-  "aboutFeatureHistory",
-  "aboutFeatureState",
-  "aboutFeatureNote",
-  "aboutFeaturePin",
-  "aboutFeatureBatch",
-  "aboutFeatureTags",
-  "aboutFeatureRules",
-  "aboutFeatureLanguage",
+/** The features the app has, and the sign that goes with each. */
+const FEATURES: { key: MessageKey; title: MessageKey; Icon: LucideIcon }[] = [
+  { key: "aboutFeatureScan", title: "scan", Icon: FolderSearch },
+  { key: "aboutFeatureSpace", title: "viewSpace", Icon: ChartPie },
+  { key: "aboutFeatureReclaim", title: "viewReclaim", Icon: Undo2 },
+  { key: "aboutFeatureCleanup", title: "viewCleanup", Icon: Sparkles },
+  { key: "aboutFeatureStack", title: "sectionStack", Icon: Layers },
+  { key: "aboutFeatureTree", title: "tabStructure", Icon: FolderTree },
+  { key: "aboutFeatureHistory", title: "tabHistory", Icon: History },
+  { key: "aboutFeatureState", title: "sectionState", Icon: Activity },
+  { key: "aboutFeatureNote", title: "sectionNote", Icon: StickyNote },
+  { key: "aboutFeaturePin", title: "filterPinned", Icon: Pin },
+  { key: "aboutFeatureBatch", title: "batchActions", Icon: CheckSquare },
+  { key: "aboutFeatureTags", title: "sectionTags", Icon: Tags },
+  { key: "aboutFeatureRules", title: "tagRules", Icon: Wand2 },
+  { key: "aboutFeatureLanguage", title: "languageAndTheme", Icon: Languages },
 ];
 
 interface Props {
@@ -139,71 +157,89 @@ export function AboutView({ version }: Props) {
   const { t } = useI18n();
 
   return (
-    <div className="min-w-0 flex-1 overflow-y-auto px-6 py-6">
-      <div className="mx-auto max-w-3xl space-y-8">
-        <header className="flex items-start gap-4">
-          <img src="/icon.png" alt="" className="h-16 w-16 shrink-0 rounded-xl" />
+    <div className="min-w-0 flex-1 overflow-y-auto">
+      <div className="mx-auto max-w-6xl space-y-10 px-8 py-8">
+        <header className="flex items-center gap-6">
+          <img src="/icon.png" alt="" className="h-20 w-20 shrink-0 rounded-2xl" />
           <div className="min-w-0">
-            <h1 className="text-[18px] font-semibold text-ink">RepoOtter</h1>
-            <div className="mt-0.5 text-[11px] text-faint">
-              {t("aboutVersion", { version: version || "0.1.0" })}
+            <div className="flex items-baseline gap-3">
+              <h1 className="text-[22px] font-semibold text-ink">RepoOtter</h1>
+              <span className="rounded-md border border-line px-1.5 py-0.5 text-[11px] tabular-nums text-faint">
+                {t("aboutVersion", { version: version || "0.1.0" })}
+              </span>
             </div>
-            <p className="mt-2 text-[12px] leading-6 text-muted">{t("aboutTagline")}</p>
-            <p className="mt-1 text-[12px] leading-6 text-muted">{t("aboutOffline")}</p>
+            <p className="mt-2 max-w-3xl text-[13px] leading-6 text-ink">{t("aboutTagline")}</p>
+            <p className="mt-1 max-w-3xl text-[12px] leading-6 text-muted">
+              {t("aboutOffline")}
+            </p>
           </div>
         </header>
 
         <section>
-          <h2 className="pb-2 text-[10px] font-semibold tracking-wider text-faint uppercase">
+          <h2 className="pb-3 text-[10px] font-semibold tracking-wider text-faint uppercase">
             {t("aboutFeatures")}
           </h2>
-          <ul className="space-y-1.5">
-            {FEATURES.map((key) => (
-              <li key={key} className="flex gap-2 text-[12px] leading-6 text-muted">
-                <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-accent" />
-                <span>{t(key)}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section>
-          <h2 className="pb-2 text-[10px] font-semibold tracking-wider text-faint uppercase">
-            {t("aboutLibraries")}
-          </h2>
-          <div className="space-y-5">
-            {GROUPS.map((group) => (
-              <div key={group.title}>
-                <div className="pb-1.5 text-[11px] font-medium text-ink">{t(group.title)}</div>
-                <div className="overflow-hidden rounded-lg border border-line">
-                  <table className="w-full text-left text-[11px]">
-                    <tbody>
-                      {group.items.map((item) => (
-                        <tr key={item.name} className="border-b border-line/60 last:border-0">
-                          <td className="px-3 py-2 align-top">
-                            <div className="font-medium text-ink">{item.name}</div>
-                            <div className="mt-0.5 flex items-center gap-1 text-faint">
-                              <span className="truncate font-mono">{item.repo}</span>
-                              <ExternalLink size={9} className="shrink-0" />
-                            </div>
-                          </td>
-                          <td className="w-28 px-3 py-2 align-top">
-                            <span className="rounded border border-line px-1 py-px text-[10px] text-muted">
-                              {item.license}
-                            </span>
-                          </td>
-                          <td className="px-3 py-2 align-top text-muted">{t(item.desc)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {FEATURES.map((feature) => (
+              <div
+                key={feature.key}
+                className="rounded-lg border border-line bg-panel px-3 py-2.5"
+              >
+                <div className="flex items-center gap-1.5">
+                  <feature.Icon size={12} className="shrink-0 text-accent" />
+                  <span className="truncate text-[12px] font-medium text-ink">
+                    {t(feature.title)}
+                  </span>
                 </div>
+                <p className="mt-1 text-[11px] leading-5 text-muted">{t(feature.key)}</p>
               </div>
             ))}
           </div>
         </section>
 
         <section>
+          <h2 className="pb-3 text-[10px] font-semibold tracking-wider text-faint uppercase">
+            {t("aboutLibraries")}
+          </h2>
+          <div className="grid gap-4 lg:grid-cols-3">
+            {GROUPS.map((group) => (
+              <div key={group.title}>
+                <div className="pb-1.5 text-[11px] font-medium text-ink">
+                  {t(group.title)}
+                </div>
+                <div className="overflow-hidden rounded-lg border border-line bg-panel">
+                  {group.items.map((item) => (
+                    <div
+                      key={item.name}
+                      className="border-b border-line/60 px-3 py-2 last:border-b-0"
+                    >
+                      <div className="flex items-baseline gap-2">
+                        <span
+                          className="min-w-0 flex-1 truncate text-[12px] font-medium text-ink"
+                          title={item.name}
+                        >
+                          {item.name}
+                        </span>
+                        <span className="shrink-0 rounded border border-line px-1 py-px text-[10px] text-muted">
+                          {item.license}
+                        </span>
+                      </div>
+                      <div className="mt-0.5 flex items-center gap-1 text-[10px] text-faint">
+                        <span className="truncate font-mono">{item.repo}</span>
+                        <ExternalLink size={9} className="shrink-0" />
+                      </div>
+                      <div className="mt-1 text-[11px] leading-5 text-muted">
+                        {t(item.desc)}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="border-t border-line pt-6">
           <h2 className="pb-2 text-[10px] font-semibold tracking-wider text-faint uppercase">
             {t("aboutLicense")}
           </h2>
