@@ -1,10 +1,15 @@
-# RepoOtter
-
-扫描本机指定目录里的项目，弄清每个项目**叫什么、占多大空间、用什么技术写的、README 说了什么**，并把它们**分类标记**起来。
-
-全部在本地完成：**不联网、不上传、不调用任何线上服务**。项目里的技术栈由本地解析清单文件（`package.json`、`go.mod`、`requirements.txt`…）识别，语言由本地库 [go-enry](https://github.com/go-enry/go-enry) 识别。
-
-![RepoOtter](resources/icon.png)
+<table>
+  <tr>
+    <td width="88" valign="top">
+      <img src="resources/icon.png" width="88" alt="RepoOtter">
+    </td>
+    <td valign="top">
+      <h1>RepoOtter</h1>
+      <p>扫描本机指定目录里的项目，弄清每个项目<strong>叫什么、占多大空间、用什么技术写的、README 说了什么</strong>，并把它们<strong>分类标记</strong>起来。</p>
+      <p>全部在本地完成：<strong>不联网、不上传、不调用任何线上服务</strong>。项目里的技术栈由本地解析清单文件（<code>package.json</code>、<code>go.mod</code>、<code>requirements.txt</code>…）识别，语言由本地库 <a href="https://github.com/go-enry/go-enry">go-enry</a> 识别。</p>
+    </td>
+  </tr>
+</table>
 
 ## 功能
 
