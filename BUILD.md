@@ -65,6 +65,14 @@ tools/publish.sh --version 0.2.0 --dry-run        # 只说要做什么
 
 > wrangler 的 `r2 object put` **默认传到本地 MinIO**，上传到云端必须带 `--remote`；脚本已经带上了。
 
+官网的「版本记录」区块是用浏览器去读 `static.repootter.dev/versions.json` 的，跨域，所以那个桶要有 CORS 规则：
+
+```sh
+npx wrangler r2 bucket cors set repootter-files --file cors.json
+```
+
+`cors.json` 里放允许的来源（`https://repootter.dev`、`https://www.repootter.dev`、`https://pre-otter.repootter.dev`）与 `GET`。
+
 ## 手工构建
 
 ```sh
