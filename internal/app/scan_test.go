@@ -257,25 +257,28 @@ func TestServiceReadsAndKeepsTheState(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	service, _ := newTestService(t)
-	state, err := service.ProjectState(dir)
-	if err != nil {
+	// The scan reads the state of the repository as it goes.
+	service, st := newTestService(t)
+	if _, err := st.AddRoot(filepath.Dir(dir)); err != nil {
 		t.Fatal(err)
+	}
+	if err := service.scanProjects(context.Background(), model.ScanOptions{MaxDepth: 2}, 1,
+		func(model.Project) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	cached := service.CachedProjects()
+	if len(cached) != 1 {
+		t.Fatalf("got %d projects, want 1", len(cached))
+	}
+	state := cached[0].State
+	if state == nil {
+		t.Fatal("the project has no state")
 	}
 	if state.Unpushed != 1 {
 		t.Errorf("unpushed = %d, want 1", state.Unpushed)
 	}
 	if !state.NeedsAttention() {
 		t.Error("the commit that is not pushed needs attention")
-	}
-	if state.CheckedAt.IsZero() {
-		t.Error("the time of the check should be known")
-	}
-	// The state is kept, so that the list can show it without reading it
-	// all over again.
-	kept := service.States()[dir]
-	if kept.Unpushed != 1 {
-		t.Errorf("the kept state = %+v", kept)
 	}
 }
 

@@ -4,8 +4,6 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-
-	"github.com/qiawen/repo-otter/internal/model"
 )
 
 func newTestStore(t *testing.T) *Store {
@@ -64,26 +62,6 @@ func TestStoreKeepsWhenAProjectWasOpened(t *testing.T) {
 	}
 }
 
-func TestStoreKeepsTheStates(t *testing.T) {
-	st := newTestStore(t)
-	if err := st.SaveStates([]model.ProjectState{
-		{Path: "/a/one", Dirty: true, Changed: 3},
-		{Path: "/a/two", Unpushed: 2},
-	}); err != nil {
-		t.Fatal(err)
-	}
-	states := st.States()
-	if len(states) != 2 {
-		t.Fatalf("got %d states, want 2", len(states))
-	}
-	if !states["/a/one"].Dirty || states["/a/one"].Changed != 3 {
-		t.Errorf("the first state = %+v", states["/a/one"])
-	}
-	if states["/a/two"].Unpushed != 2 {
-		t.Errorf("the second state = %+v", states["/a/two"])
-	}
-}
-
 func TestStoreForgetsWhatIsUnderARemovedDirectory(t *testing.T) {
 	dir := t.TempDir()
 	st, err := NewStoreAt(dir)
@@ -101,9 +79,6 @@ func TestStoreForgetsWhatIsUnderARemovedDirectory(t *testing.T) {
 	if err := st.MarkOpened(inside); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.SaveState(model.ProjectState{Path: inside, Dirty: true}); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := st.AddRoot(root); err != nil {
 		t.Fatal(err)
 	}
@@ -118,8 +93,5 @@ func TestStoreForgetsWhatIsUnderARemovedDirectory(t *testing.T) {
 	}
 	if len(st.OpenedPaths()) != 0 {
 		t.Error("the project should not be among the ones that were opened")
-	}
-	if len(st.States()) != 0 {
-		t.Error("the state should be gone")
 	}
 }

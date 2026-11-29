@@ -26,6 +26,9 @@ interface Props {
   totalSize: number;
   scanning: boolean;
   scanningLabel: string;
+  /** scanAllLabel says what the scan button does: every directory at once,
+   *  or the one that is picked. */
+  scanAllLabel: string;
   error: string | null;
   canScan: boolean;
   onScan: () => void;
@@ -42,6 +45,7 @@ export function TopBar({
   totalSize,
   scanning,
   scanningLabel,
+  scanAllLabel,
   error,
   canScan,
   onScan,
@@ -117,6 +121,7 @@ export function TopBar({
         <button
           onClick={onScan}
           disabled={!scanning && !canScan}
+          title={scanAllLabel}
           className={cx(
             "flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-[12px] font-medium text-white transition",
             "disabled:cursor-not-allowed disabled:opacity-50",

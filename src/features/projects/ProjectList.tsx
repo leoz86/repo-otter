@@ -14,6 +14,7 @@ import { formatBytes, formatDate, shortPath } from "../../lib/format";
 import { tagIcon } from "../../lib/icons";
 import type { Translate } from "../../lib/i18n";
 import { Chip, cx, SizeBar, StackChips } from "../../components/ui";
+import { ViewFilters, type ProjectView, type ViewCounts } from "./ViewFilters";
 
 export type SortKey = "size" | "name" | "modified" | "source";
 export type ListMode = "cards" | "list";
@@ -50,6 +51,11 @@ interface Props {
   onTogglePick: (path: string) => void;
   /** empty says why the list is empty when nothing is in it. */
   empty?: { title: string; hint: string };
+  /** view is how the projects are grouped. */
+  view: ProjectView;
+  onView: (view: ProjectView) => void;
+  /** counts is how many projects are in each group. */
+  counts: ViewCounts;
 }
 
 export function ProjectList({
@@ -68,6 +74,9 @@ export function ProjectList({
   onPicking,
   onTogglePick,
   empty,
+  view,
+  onView,
+  counts,
 }: Props) {
   const { t } = useI18n();
   const viewport = useRef<HTMLDivElement | null>(null);
@@ -150,26 +159,12 @@ export function ProjectList({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-center gap-3 border-b border-line px-4 py-2 text-[11px] text-faint">
-        {mode === "list" ? (
-          <>
-            <span className="w-6">{t("columnIndex")}</span>
-            <span className="flex-1">{t("columnProject")}</span>
-            <button
-              onClick={() => onSort("size")}
-              className={cx(
-                "w-36 shrink-0 text-right transition hover:text-ink",
-                sort === "size" && "text-ink",
-              )}
-            >
-              {t("columnSize")}
-            </button>
-          </>
-        ) : (
-          <span className="flex-1">{t("columnProject")}</span>
-        )}
+      {/* The groups of the projects, and the controls of the list, are in
+        *  one row: they all belong to the list. */}
+      <div className="flex items-center gap-1 border-b border-line px-3 py-1.5">
+        <ViewFilters view={view} onView={onView} counts={counts} />
 
-        <div className="flex items-center gap-0.5">
+        <div className="flex shrink-0 items-center gap-0.5">
           <button
             onClick={() => onPicking(!picking)}
             title={picking ? t("batchExit") : t("selectMode")}
@@ -204,6 +199,22 @@ export function ProjectList({
           </div>
         </div>
       </div>
+
+      {mode === "list" && (
+        <div className="flex items-center gap-3 border-b border-line px-4 py-1.5 text-[11px] text-faint">
+          <span className="w-6">{t("columnIndex")}</span>
+          <span className="flex-1">{t("columnProject")}</span>
+          <button
+            onClick={() => onSort("size")}
+            className={cx(
+              "w-36 shrink-0 text-right transition hover:text-ink",
+              sort === "size" && "text-ink",
+            )}
+          >
+            {t("columnSize")}
+          </button>
+        </div>
+      )}
 
       <div
         ref={viewport}

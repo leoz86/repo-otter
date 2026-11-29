@@ -2,6 +2,7 @@ import { useState } from "react";
 import {
   FolderPlus,
   Layers,
+  RefreshCw,
   PanelLeftClose,
   PanelLeftOpen,
   Pencil,
@@ -39,6 +40,8 @@ interface Props {
   onEcosystem: (name: string | null) => void;
   onAddRoot: () => void;
   onRemoveRoot: (root: Root) => void;
+  /** onScanRoot scans one directory, and not the others. */
+  onScanRoot: (root: Root) => void;
   /** onNewTag opens the editor for a new label. */
   onNewTag: () => void;
   /** onEditTag opens the editor for a label that is already there. */
@@ -68,6 +71,7 @@ export function Sidebar({
   onEcosystem,
   onAddRoot,
   onRemoveRoot,
+  onScanRoot,
   onNewTag,
   onEditTag,
   onDeleteTag,
@@ -163,6 +167,13 @@ export function Sidebar({
                           })}
                         </div>
                       )}
+                    </button>
+                    <button
+                      className="shrink-0 rounded p-1 text-faint opacity-0 transition group-hover:opacity-100 hover:text-ink"
+                      title={t("scanFolder")}
+                      onClick={() => onScanRoot(root)}
+                    >
+                      <RefreshCw size={12} />
                     </button>
                     <button
                       className="shrink-0 rounded p-1 text-faint opacity-0 transition group-hover:opacity-100 hover:text-danger"

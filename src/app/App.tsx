@@ -13,7 +13,6 @@ import {
   type ScanProgress,
   type ScanSummary,
   type Settings,
-  type StateProgress,
   type Tag,
   type TagRule,
 } from "../mygo";
@@ -33,6 +32,7 @@ import { ViewFilters, type ProjectView, type ViewCounts } from "../features/proj
 import { BatchBar } from "../features/projects/BatchBar";
 import { AboutView } from "../features/about/AboutView";
 import { ScanModal } from "../features/scan/ScanModal";
+import { ScanStatus } from "../features/scan/ScanStatus";
 import { TagRulesModal } from "../features/tags/TagRulesModal";
 import { TagEditorModal } from "../features/tags/TagEditorModal";
 import { RemoveFolderModal } from "../features/scan/ConfirmModal";
@@ -71,6 +71,11 @@ export default function App() {
   const [removingRoot, setRemovingRoot] = useState<Root | null>(null);
   // The scan that runs, so that an old one does not report on the new one.
   const scanSeq = useRef(0);
+  // The directory that is being scanned, or none when every directory is
+  // scanned at once.
+  const [scanScope, setScanScope] = useState<string | null>(null);
+  // What the scan said when it ended.
+  const [scanDone, setScanDone] = useState<string | null>(null);
   // The newest scan the page has heard of, so that a late report of an
   // older scan is ignored.
   const scanId = useRef(0);
@@ -86,6 +91,7 @@ export default function App() {
     version: "0.1.0",
   });
   const [options, setOptions] = useState<ScanOptions>({
+    root: "",
     maxDepth: 4,
     includeHidden: false,
     includeGoCache: true,
@@ -111,29 +117,29 @@ export default function App() {
   const [reclaimProgress, setReclaimProgress] = useState<ReclaimProgress | null>(null);
   // How the list of projects is narrowed down.
   const [projectView, setProjectView] = useState<ProjectView>("all");
-  // The state of the projects is being read.
-  const [checkingStates, setCheckingStates] = useState(false);
-  const [stateProgress, setStateProgress] = useState<StateProgress | null>(null);
-  // When the state of the projects was read last.
-  const [statesCheckedAt, setStatesCheckedAt] = useState<string | null>(null);
   // The projects that are picked in the list, for the work on many of them
   // at once.
   const [picked, setPicked] = useState<string[]>([]);
   // Whether the list is in the mode where projects are picked.
   const [picking, setPicking] = useState(false);
 
-  const scan = useCallback(async () => {
+  const scan = useCallback(async (root?: string) => {
     const seq = ++scanSeq.current;
     setScanning(true);
+    setScanScope(root ? (roots.find((r) => r.path === root)?.name ?? root) : null);
     setError(null);
     setProgress(null);
     setDiff(null);
     setPendingRoot(null);
     setSelected(null);
-    setProjects([]);
+    setScanDone(null);
+    // Only the projects of the directories that are scanned are shown while
+    // the scan goes on; the others stay where they are.
+    const kept = root ? projects.filter((p) => p.path.startsWith(`${root}/`)) : [];
+    setProjects(kept);
     try {
       const channel = new Channel<Project>();
-      const done = RepoService.scan(options, channel);
+      const done = RepoService.scan({ ...options, root: root ?? "" }, channel);
       const buffer: Project[] = [];
       for await (const project of channel) {
         buffer.push(project);
@@ -143,6 +149,7 @@ export default function App() {
       setProjects(buffer);
       // 扫完就展示第一个项目。
       setSelected(buffer[0]?.path ?? null);
+      setScanDone(t2("scanDone", { count: buffer.length }));
       const [changes, summaries] = await Promise.all([
         RepoService.lastDiff(),
         RepoService.scanSummaries(),
@@ -154,14 +161,15 @@ export default function App() {
     } finally {
       if (scanSeq.current === seq) setScanning(false);
     }
-  }, [options]);
+  }, [options, projects, roots, t2]);
 
   const cancelScan = useCallback(() => {
     scanSeq.current += 1;
     setScanning(false);
     setProgress(null);
+    setScanDone(t2("scanStopped"));
     void RepoService.cancelScan();
-  }, []);
+  }, [t2]);
 
   // The report of what can be taken back. It is about the machine, and
   // the space analysis reads it as it is.
@@ -183,12 +191,6 @@ export default function App() {
     return off;
   }, []);
 
-  // The state of the projects tells how far it has come.
-  useEffect(() => {
-    const off = events.stateProgress.on((p) => setStateProgress(p));
-    return off;
-  }, []);
-
   // The projects are read again, so that what the app keeps about them is
   // shown.
   const reloadProjects = useCallback(async () => {
@@ -199,48 +201,10 @@ export default function App() {
     }
   }, []);
 
-  // The state of every project is read, so that the list can tell which
-  // ones have work waiting in them.
-  const checkStates = useCallback(async () => {
-    setCheckingStates(true);
-    setStateProgress(null);
-    try {
-      const channel = new Channel<ProjectState>();
-      const done = RepoService.refreshStates(channel);
-      const found: Record<string, ProjectState> = {};
-      let last = 0;
-      for await (const state of channel) {
-        found[state.path] = state;
-        if (Object.keys(found).length !== last) {
-          last = Object.keys(found).length;
-          setProjects((current) =>
-            current.map((p) => (found[p.path] ? { ...p, state: found[p.path] } : p)),
-          );
-        }
-      }
-      await done;
-      setProjects((current) =>
-        current.map((p) => (found[p.path] ? { ...p, state: found[p.path] } : p)),
-      );
-      setStatesCheckedAt(new Date().toISOString());
-    } catch (e) {
-      setError(message(e));
-    } finally {
-      setCheckingStates(false);
-    }
+  // The view of the list.
+  const changeView = useCallback((next: ProjectView) => {
+    setProjectView(next);
   }, []);
-
-  // The view of the list. When the user asks for the projects that need
-  // attention and the state was never read, it is read now.
-  const changeView = useCallback(
-    (next: ProjectView) => {
-      setProjectView(next);
-      if (next === "attention" && !statesCheckedAt && !checkingStates) {
-        void checkStates();
-      }
-    },
-    [statesCheckedAt, checkingStates, checkStates],
-  );
 
   // The scan tells how far it has come.
   useEffect(() => {
@@ -278,15 +242,6 @@ export default function App() {
         if (cached[0]) setSelected(cached[0].path);
         setSidebarOpen(settings.sidebar);
         setSettings(settings);
-        // The state of the projects was read before; when it was is told,
-        // so that the list can say how old it is.
-        const states = await RepoService.states();
-        if (!alive) return;
-        const times = Object.values(states)
-          .map((state) => state.checkedAt)
-          .filter(Boolean)
-          .sort();
-        if (times.length) setStatesCheckedAt(times[times.length - 1]!);
         // Keep the language that is kept in the settings, whichever of the
         // four it is.
         const kept = LANGS.includes(settings.lang as Lang)
@@ -631,6 +586,7 @@ export default function App() {
         error={error}
         canScan={roots.length > 0}
         onScan={() => (scanning ? cancelScan() : void scan())}
+        scanAllLabel={t2("scanAll")}
         onCancel={cancelScan}
       />
 
@@ -668,10 +624,11 @@ export default function App() {
 
       <ScanModal
         pending={pendingRoot}
-        progress={progress}
-        scanning={scanning}
-        onStart={() => void scan()}
-        onCancel={cancelScan}
+        onStart={() => {
+          const root = pendingRoot?.path;
+          setPendingRoot(null);
+          void scan(root);
+        }}
         onClose={() => setPendingRoot(null)}
       />
 
@@ -700,6 +657,7 @@ export default function App() {
           onEcosystem={setEcosystem}
           onAddRoot={() => void addRoot()}
           onRemoveRoot={(root) => setRemovingRoot(root)}
+          onScanRoot={(root) => void scan(root.path)}
           onNewTag={() => setTagEditor({ tag: null })}
           onEditTag={(tag) => setTagEditor({ tag })}
           onDeleteTag={(name) => void deleteTag(name)}
@@ -739,20 +697,6 @@ export default function App() {
             <>
               {/* The list of projects, of a fixed width. */}
               <div className="flex min-h-0 w-[440px] shrink-0 flex-col border-r border-line">
-                <ViewFilters
-                  view={projectView}
-                  onView={changeView}
-                  counts={viewCounts}
-                  checking={checkingStates}
-                  progress={stateProgress}
-                  checkedAt={
-                    statesCheckedAt
-                      ? new Date(statesCheckedAt).toLocaleString()
-                      : null
-                  }
-                  onCheck={() => void checkStates()}
-                  onCancel={() => void RepoService.cancelStates()}
-                />
                 <ProjectList
                   projects={filtered}
                   total={projects.length}
@@ -771,6 +715,9 @@ export default function App() {
                     if (!next) setPicked([]);
                   }}
                   onTogglePick={togglePick}
+                  view={projectView}
+                  onView={changeView}
+                  counts={viewCounts}
                   empty={
                     projectView === "attention"
                       ? { title: t2("attentionEmpty"), hint: t2("attentionEmptyHint") }
@@ -813,6 +760,13 @@ export default function App() {
           )}
         </main>
       </div>
+      <ScanStatus
+        scanning={scanning}
+        progress={progress}
+        scope={scanScope}
+        done={scanDone}
+        onCancel={cancelScan}
+      />
     </div>
     </I18nProvider>
   );

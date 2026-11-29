@@ -11,9 +11,7 @@ func (s *RepoService) metaMap() map[string]model.ProjectMeta {
 	notes := s.store.Notes()
 	pinned := s.store.PinnedPaths()
 	opened := s.store.OpenedPaths()
-	states := s.store.States()
-
-	out := make(map[string]model.ProjectMeta, len(notes)+len(pinned)+len(opened)+len(states))
+	out := make(map[string]model.ProjectMeta, len(notes)+len(pinned)+len(opened))
 	for path, note := range notes {
 		meta := out[path]
 		meta.Note = note
@@ -30,12 +28,6 @@ func (s *RepoService) metaMap() map[string]model.ProjectMeta {
 	for path, when := range opened {
 		meta := out[path]
 		meta.LastOpened = when.UTC().Format(time.RFC3339)
-		out[path] = meta
-	}
-	for path, state := range states {
-		meta := out[path]
-		copied := state
-		meta.State = &copied
 		out[path] = meta
 	}
 	return out
@@ -58,7 +50,6 @@ func applyOneMeta(metas map[string]model.ProjectMeta, p *model.Project) {
 	p.Note = meta.Note
 	p.Pinned = meta.Pinned
 	p.LastOpened = meta.LastOpened
-	p.State = meta.State
 }
 
 // SetNote keeps what the user wrote about the project at path.

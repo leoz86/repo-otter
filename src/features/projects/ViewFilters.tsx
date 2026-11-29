@@ -1,5 +1,4 @@
-import { Clock, Layers, Pin, RefreshCw, X, type LucideIcon } from "lucide-react";
-import type { StateProgress } from "../../mygo";
+import { Clock, Layers, Pin, type LucideIcon } from "lucide-react";
 import { useI18n } from "../../i18n";
 import { cx } from "../../components/ui";
 
@@ -18,30 +17,12 @@ interface Props {
   view: ProjectView;
   onView: (view: ProjectView) => void;
   counts: ViewCounts;
-  /** checking tells whether the state of the projects is being read. */
-  checking: boolean;
-  /** progress is how far the reading has come. */
-  progress: StateProgress | null;
-  /** checkedAt is when the state was read last. */
-  checkedAt: string | null;
-  onCheck: () => void;
-  onCancel: () => void;
 }
 
-/** ViewFilters is the row above the list of projects, where the projects
- *  are grouped and the state of them is read. It belongs to the list, not
- *  to the navigation: the navigation says which directory is looked at,
- *  this says how the projects of it are put in order. */
-export function ViewFilters({
-  view,
-  onView,
-  counts,
-  checking,
-  progress,
-  checkedAt,
-  onCheck,
-  onCancel,
-}: Props) {
+/** ViewFilters is the group of projects at the head of the list. It belongs
+ *  to the list, not to the navigation: the navigation says which directory
+ *  is looked at, this says how the projects of it are put in order. */
+export function ViewFilters({ view, onView, counts }: Props) {
   const { t } = useI18n();
 
   const chip = (
@@ -67,51 +48,11 @@ export function ViewFilters({
   );
 
   return (
-    <div className="shrink-0 border-b border-line">
-      <div className="flex items-center gap-1 px-3 py-1.5">
-        {chip("all", t("filterAll"), counts.all, Layers)}
-        {chip("attention", t("filterAttention"), counts.attention, AlertIcon)}
-        {chip("pinned", t("filterPinned"), counts.pinned, Pin)}
-        {chip("recent", t("filterRecent"), counts.recent, Clock)}
-
-        <div className="ml-auto shrink-0">
-          {checking ? (
-            <div className="flex items-center gap-1 text-[11px] text-muted">
-              <RefreshCw size={11} className="animate-spin" />
-              <span className="tabular-nums">
-                {t("checkingStates")} {progress ? `${progress.done}/${progress.total}` : ""}
-              </span>
-              <button
-                onClick={onCancel}
-                title={t("statesCancel")}
-                className="rounded p-0.5 text-faint transition hover:bg-elevated hover:text-ink"
-              >
-                <X size={11} />
-              </button>
-            </div>
-          ) : (
-            <button
-              onClick={onCheck}
-              title={checkedAt ? t("stateCheckedAt", { when: checkedAt }) : t("checkStates")}
-              className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-muted transition hover:bg-elevated hover:text-ink"
-            >
-              <RefreshCw size={11} />
-              {t("checkStates")}
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* The reading of the states goes on in the background; a thin line
-        *  says how far it has come. */}
-      {checking && progress && progress.total > 0 && (
-        <div className="h-0.5 w-full bg-line">
-          <div
-            className="h-full bg-accent transition-[width]"
-            style={{ width: `${Math.round((progress.done / progress.total) * 100)}%` }}
-          />
-        </div>
-      )}
+    <div className="flex min-w-0 flex-1 items-center gap-1">
+      {chip("all", t("filterAll"), counts.all, Layers)}
+      {chip("attention", t("filterAttention"), counts.attention, AlertIcon)}
+      {chip("pinned", t("filterPinned"), counts.pinned, Pin)}
+      {chip("recent", t("filterRecent"), counts.recent, Clock)}
     </div>
   );
 }

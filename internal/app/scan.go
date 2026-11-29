@@ -10,6 +10,7 @@ import (
 
 	"github.com/egoist/mygo"
 
+	"github.com/qiawen/repo-otter/internal/gitx"
 	"github.com/qiawen/repo-otter/internal/model"
 	"github.com/qiawen/repo-otter/internal/project"
 )
@@ -116,6 +117,16 @@ func (s *RepoService) scanProjects(ctx context.Context, opts model.ScanOptions, 
 		opts.MaxDepth = s.store.MaxDepth()
 	}
 	roots := s.store.Roots()
+	if opts.Root != "" {
+		// Only the directory that is asked for.
+		kept := roots[:0]
+		for _, root := range roots {
+			if root.Path == opts.Root {
+				kept = append(kept, root)
+			}
+		}
+		roots = kept
+	}
 	if len(roots) == 0 {
 		return errNoRoots
 	}
@@ -202,7 +213,6 @@ func (s *RepoService) scanProjects(ctx context.Context, opts model.ScanOptions, 
 			kept[i].Note = ""
 			kept[i].Pinned = false
 			kept[i].LastOpened = ""
-			kept[i].State = nil
 		}
 		if err := s.store.SaveScan(model.ScanCache{
 			Path:      rootPath,
@@ -316,6 +326,11 @@ func (s *RepoService) measureDirs(ctx context.Context, id int64, dirs []string,
 				return
 			}
 			p := project.Measure(dir, opts)
+			// The state of the repository comes with the project: what is
+			// not committed, and what is not pushed.
+			if state := gitx.ComputeState(dir); state.HasGit {
+				p.State = &state
+			}
 			s.applyTags(&p)
 			applyOneMeta(metas, &p)
 			s.remember(p)

@@ -36,9 +36,6 @@ type storeFile struct {
 	Pinned map[string]bool `json:"pinned"`
 	// Opened is when each project was last opened in an editor.
 	Opened map[string]time.Time `json:"opened"`
-	// States are what git said about the projects the last time it was
-	// looked at.
-	States map[string]model.ProjectState `json:"states"`
 	// Scans are what the last scan found in each directory, so that the
 	// app can show it without scanning again.
 	Scans map[string]model.ScanCache `json:"scans"`
@@ -88,7 +85,6 @@ func NewStoreAt(dir string) (*Store, error) {
 		Notes:       map[string]string{},
 		Pinned:      map[string]bool{},
 		Opened:      map[string]time.Time{},
-		States:      map[string]model.ProjectState{},
 		MaxDepth:    4,
 		Scans:       map[string]model.ScanCache{},
 		Lang:        model.LangZhCN,
@@ -120,9 +116,6 @@ func NewStoreAt(dir string) (*Store, error) {
 	}
 	if s.state.Opened == nil {
 		s.state.Opened = map[string]time.Time{}
-	}
-	if s.state.States == nil {
-		s.state.States = map[string]model.ProjectState{}
 	}
 	if s.state.MaxDepth <= 0 {
 		s.state.MaxDepth = 4
@@ -221,11 +214,6 @@ func (s *Store) RemoveRoot(path string) error {
 	for project := range s.state.Opened {
 		if strings.HasPrefix(project, prefix) {
 			delete(s.state.Opened, project)
-		}
-	}
-	for project := range s.state.States {
-		if strings.HasPrefix(project, prefix) {
-			delete(s.state.States, project)
 		}
 	}
 	delete(s.state.Scans, abs)
@@ -477,37 +465,6 @@ func (s *Store) OpenedPaths() map[string]time.Time {
 		out[path] = when
 	}
 	return out
-}
-
-// States are what git said about the projects the last time it was looked
-// at.
-func (s *Store) States() map[string]model.ProjectState {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	out := make(map[string]model.ProjectState, len(s.state.States))
-	for path, state := range s.state.States {
-		out[path] = state
-	}
-	return out
-}
-
-// SaveState keeps what git said about the project at path.
-func (s *Store) SaveState(state model.ProjectState) error {
-	return s.SaveStates([]model.ProjectState{state})
-}
-
-// SaveStates keeps what git said about several projects, and writes the
-// settings out once.
-func (s *Store) SaveStates(states []model.ProjectState) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.state.States == nil {
-		s.state.States = map[string]model.ProjectState{}
-	}
-	for _, state := range states {
-		s.state.States[state.Path] = state
-	}
-	return s.save()
 }
 
 // TagRules returns the rules that label the projects on their own.

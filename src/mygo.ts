@@ -369,6 +369,11 @@ export interface ScanDiff {
 
 /** ScanOptions are the options of one scan. */
 export interface ScanOptions {
+  /**
+   * Root is the directory to scan. When it is empty, every directory the
+   * user has added is scanned.
+   */
+  root: string;
   /** MaxDepth is how deep below a root the scanner looks for projects. */
   maxDepth: number;
   /** IncludeHidden walks into directories whose names start with a dot. */
@@ -521,20 +526,6 @@ export interface StaleProject {
   local: boolean;
 }
 
-/** StateProgress says how far the reading of the states has come. */
-export interface StateProgress {
-  /**
-   * ID tells the runs apart, so that the page ignores the progress of a
-   * run it has already replaced.
-   */
-  id: number;
-  /** Done and Total say how many projects were looked at. */
-  done: number;
-  total: number;
-  /** Current is the project being looked at. */
-  current: string;
-}
-
 /** Tag is a label the user puts on projects, such as 个人项目 or 公司项目. */
 export interface Tag {
   name: string;
@@ -601,8 +592,6 @@ export const RepoService = {
   cancelReclaim: bind<[], void>("RepoService.CancelReclaim", () => []),
   /** CancelScan stops the scan that runs. */
   cancelScan: bind<[], void>("RepoService.CancelScan", () => []),
-  /** CancelStates stops the run that reads the states. */
-  cancelStates: bind<[], void>("RepoService.CancelStates", () => []),
   /** CreateTag adds a label of the user's own. */
   createTag: bind<[string, string, string], Tag>("RepoService.CreateTag", (name: string, color: string, icon: string) => [name, color, icon]),
   /** DeleteTag takes a label away, and clears it from the projects that have it. */
@@ -638,8 +627,6 @@ export const RepoService = {
   options: bind<[], ScanOptions>("RepoService.Options", () => []),
   /** PickRoot asks the user for a directory to scan, and adds it. */
   pickRoot: bind<[], Root>("RepoService.PickRoot", () => []),
-  /** ProjectState works out the state of one project, and keeps it. */
-  projectState: bind<[string], ProjectState>("RepoService.ProjectState", (path: string) => [path]),
   /** Readme reads the README of the project at path, when it is asked for. */
   readme: bind<[string], ReadmeInfo>("RepoService.Readme", (path: string) => [path]),
   /**
@@ -648,12 +635,6 @@ export const RepoService = {
    * been touched for a long time, and the biggest files of the projects.
    */
   reclaim: bind<[ReclaimOptions], ReclaimReport>("RepoService.Reclaim", (opts: ReclaimOptions) => [opts]),
-  /**
-   * RefreshStates works out the state of every project that was scanned, and
-   * hands each one to out as soon as it is ready. It runs on its own
-   * goroutine, and tells the page how far it has come.
-   */
-  refreshStates: bind<[Channel<ProjectState>], void>("RepoService.RefreshStates", (out: Channel<ProjectState>) => [out]),
   /**
    * RemoveRoot takes a directory out of the scan. What the scan found under
    * it is forgotten with it.
@@ -705,8 +686,6 @@ export const RepoService = {
   setTheme: bind<[string], void>("RepoService.SetTheme", (theme: string) => [theme]),
   /** Settings returns the things the user can change. */
   settings: bind<[], Settings>("RepoService.Settings", () => []),
-  /** States are the states that were worked out, by the path of the project. */
-  states: bind<[], Record<string, ProjectState>>("RepoService.States", () => []),
   /**
    * TagRules returns the rules of the user, with how many projects each one
    * matches right now.
@@ -724,8 +703,6 @@ export const RepoService = {
 export const events = {
   /** ReclaimProgressEvent is sent while a reclaim report is made. */
   reclaimProgress: event<ReclaimProgress>("reclaimProgress"),
-  /** StateProgressEvent is sent while the states are read. */
-  stateProgress: event<StateProgress>("stateProgress"),
   /** ScanProgressEvent is sent while a scan runs. */
   scanProgress: event<ScanProgress>("scanProgress"),
 } as const;

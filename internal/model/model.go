@@ -10,6 +10,9 @@ import (
 
 // ScanOptions are the options of one scan.
 type ScanOptions struct {
+	// Root is the directory to scan. When it is empty, every directory the
+	// user has added is scanned.
+	Root string `json:"root"`
 	// MaxDepth is how deep below a root the scanner looks for projects.
 	MaxDepth int `json:"maxDepth"`
 	// IncludeHidden walks into directories whose names start with a dot.
