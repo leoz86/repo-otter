@@ -3,6 +3,7 @@ import { ChevronRight, Loader2 } from "lucide-react";
 import {
   RepoService,
   type FolderAnalysis,
+  type FolderEntry,
   type ReclaimReport,
   type Root,
   type SpaceAnalysis,
@@ -35,6 +36,9 @@ interface Drill {
   path: string;
   name: string;
   analysis: SpaceAnalysis;
+  /** entries are the things in the directory, when it is one that was
+   *  scanned. The ranking follows the drill when it has them. */
+  entries?: FolderEntry[];
 }
 
 /** TOP is how many entries are told one by one. */
@@ -99,6 +103,12 @@ export function SpaceView({
   }, [activeRoot]);
 
   const drillInto = async (path: string, name: string) => {
+    // A directory that was scanned is already measured.
+    const known = folders.get(path);
+    if (known) {
+      setDrill({ path, name, analysis: viewOfFolder(known), entries: known.entries });
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -155,45 +165,22 @@ export function SpaceView({
     };
   }, [activeRoot, roots, folders, t]);
 
-  // The folder itself is drawn as a treemap of what is in it. Only the
-  // biggest ones get a box of their own: the rest are left out, because
-  // putting them together would make one big box that is really many
-  // small ones, and it would outgrow the first place.
-  const folderView = useMemo<SpaceAnalysis | null>(() => {
+  // The scope of the view: the directory that is picked, or all of them.
+  const scopeView = useMemo<SpaceAnalysis | null>(() => {
     if (!folder) return null;
-    const entries = [...folder.entries].sort((a, b) => b.size - a.size);
-    const children = entries.slice(0, TOP).map((entry) => ({
-      name: entry.name,
-      path: entry.path,
-      size: entry.size,
-      kind: "dir",
-      category: "source",
-      tool: "",
-      language: "",
-      children: [],
-    }));
-    return {
-      path: folder.path,
-      total: folder.total,
-      files: 0,
-      dirs: 0,
-      truncated: false,
-      tree: {
-        name: folder.name,
-        path: folder.path,
-        size: folder.total,
-        kind: "dir",
-        category: "source",
-        tool: "",
-        language: "",
-        children,
-      },
-      byCategory: folder.byCategory,
-      byLanguage: folder.byLanguage,
-    };
+    return viewOfFolder(folder);
   }, [folder]);
 
   const entries = useMemo(() => {
+    if (drill?.entries) {
+      return [...drill.entries].sort((a, b) => b.size - a.size).map((entry) => ({
+        name: entry.name,
+        path: entry.path,
+        size: entry.size,
+        isProject: entry.isProject,
+        files: entry.files,
+      }));
+    }
     if (folder) {
       return [...folder.entries]
         .sort((a, b) => b.size - a.size)
@@ -215,7 +202,7 @@ export function SpaceView({
         isProject: false,
         files: 0,
       }));
-  }, [folder, allFolders]);
+  }, [drill, folder, allFolders]);
 
   // The ranking follows the way the treemap is drawn.
   const ranking = useMemo(() => {
@@ -246,7 +233,7 @@ export function SpaceView({
   // How many projects are in the scope: the entries of a folder are its
   // projects, and when every folder is shown at once they are the
   // projects of all of them.
-  const projectCount = activeRoot
+  const projectCount = drill?.entries || folder
     ? entries.filter((e) => e.isProject).length
     : [...folders.values()].reduce(
         (sum, f) => sum + f.entries.filter((e) => e.isProject).length,
@@ -264,7 +251,7 @@ export function SpaceView({
   // The tree that is drawn: the one of the drill, or the scope itself.
   const tree = drill
     ? null
-    : (folderView ?? allFolders);
+    : (scopeView ?? allFolders);
 
   return (
     <div className="flex min-w-0 flex-1 flex-col">
@@ -335,12 +322,6 @@ export function SpaceView({
                   onMode={setMode}
                   onOpen={(path, name) => {
                     if (!path) return;
-                    // A directory that is picked in the navigation is the
-                    // scope of the whole view, so it is picked there.
-                    if (!activeRoot && roots.some((root) => root.path === path)) {
-                      onSelectRoot(path);
-                      return;
-                    }
                     void drillInto(path, name);
                   }}
                   showLegend={false}
@@ -375,9 +356,8 @@ export function SpaceView({
                   <button
                     key={entry.path}
                     onClick={() => {
-                      onSelect(entry.path);
-                      if (!activeRoot && roots.some((root) => root.path === entry.path)) {
-                        onSelectRoot(entry.path);
+                      if (entry.isProject) {
+                        onSelect(entry.path);
                         return;
                       }
                       void drillInto(entry.path, entry.name);
@@ -427,6 +407,41 @@ export function SpaceView({
       )}
     </div>
   );
+}
+
+/** viewOfFolder draws a directory that was scanned as a treemap of what is
+ *  in it: its projects and its subdirectories, the biggest first. */
+function viewOfFolder(folder: FolderAnalysis): SpaceAnalysis {
+  const entries = [...folder.entries].sort((a, b) => b.size - a.size);
+  const children = entries.slice(0, TOP).map((entry) => ({
+    name: entry.name,
+    path: entry.path,
+    size: entry.size,
+    kind: "dir",
+    category: "source",
+    tool: "",
+    language: "",
+    children: [],
+  }));
+  return {
+    path: folder.path,
+    total: folder.total,
+    files: 0,
+    dirs: 0,
+    truncated: false,
+    tree: {
+      name: folder.name,
+      path: folder.path,
+      size: folder.total,
+      kind: "dir",
+      category: "source",
+      tool: "",
+      language: "",
+      children,
+    },
+    byCategory: folder.byCategory,
+    byLanguage: folder.byLanguage,
+  };
 }
 
 /** mergeSlices puts the parts of several directories together. */

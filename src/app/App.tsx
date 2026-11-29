@@ -18,7 +18,7 @@ import {
   type TagRule,
 } from "../mygo";
 import { events } from "../mygo";
-import { Sidebar, type ProjectView } from "./Sidebar";
+import { Sidebar } from "./Sidebar";
 import {
   ProjectList,
   type ListMode,
@@ -29,7 +29,7 @@ import { DetailPanel } from "../features/projects/DetailPanel";
 import { SpaceView } from "../features/space/SpaceView";
 import { SystemCleanupView } from "../features/cleanup/SystemCleanupView";
 import { ReclaimModal } from "../features/cleanup/ReclaimModal";
-import { StateModal } from "../features/projects/StateModal";
+import { ViewFilters, type ProjectView, type ViewCounts } from "../features/projects/ViewFilters";
 import { BatchBar } from "../features/projects/BatchBar";
 import { AboutView } from "../features/about/AboutView";
 import { ScanModal } from "../features/scan/ScanModal";
@@ -512,16 +512,43 @@ export default function App() {
     }
   };
 
-  // The projects that need attention: they have work in them that is not
-  // finished.
-  const attention = useMemo(
-    () => projects.filter((p) => p.state?.dirty || (p.state?.unpushed ?? 0) > 0 || (p.state?.behind ?? 0) > 0),
-    [projects],
-  );
+  // The scope: the directory that is looked at, and the labels and the
+  // ecosystem that are picked. It is the same for every way of putting the
+  // projects in order.
+  const scoped = useMemo(() => {
+    let list = projects;
+    if (activeRoot) {
+      const prefix = `${activeRoot}/`;
+      list = list.filter((p) => p.path === activeRoot || p.path.startsWith(prefix));
+    }
+    if (activeTags.length) {
+      list = list.filter((p) => activeTags.every((t) => p.tags.includes(t)));
+    }
+    if (ecosystem) {
+      list = list.filter((p) => p.ecosystem === ecosystem);
+    }
+    return list;
+  }, [projects, activeRoot, activeTags, ecosystem]);
+
+  // How many projects are in each group, within the scope. The numbers are
+  // of the scope, so that they say how many there are to see.
+  const viewCounts = useMemo<ViewCounts>(() => {
+    let attention = 0;
+    let pinned = 0;
+    let recent = 0;
+    for (const p of scoped) {
+      if (p.state?.dirty || (p.state?.unpushed ?? 0) > 0 || (p.state?.behind ?? 0) > 0) {
+        attention++;
+      }
+      if (p.pinned) pinned++;
+      if (p.lastOpened) recent++;
+    }
+    return { all: scoped.length, attention, pinned, recent };
+  }, [scoped]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    let list = projects;
+    let list = scoped;
     if (q) {
       list = list.filter(
         (p) =>
@@ -532,16 +559,6 @@ export default function App() {
           p.tags.some((tag) => tag.toLowerCase().includes(q)) ||
           p.note.toLowerCase().includes(q),
       );
-    }
-    if (activeRoot) {
-      const prefix = `${activeRoot}/`;
-      list = list.filter((p) => p.path === activeRoot || p.path.startsWith(prefix));
-    }
-    if (activeTags.length) {
-      list = list.filter((p) => activeTags.every((t) => p.tags.includes(t)));
-    }
-    if (ecosystem) {
-      list = list.filter((p) => p.ecosystem === ecosystem);
     }
     if (projectView === "attention") {
       list = list.filter(
@@ -569,7 +586,7 @@ export default function App() {
       }
     });
     return sorted;
-  }, [projects, query, activeRoot, activeTags, ecosystem, sort, projectView]);
+  }, [scoped, query, sort, projectView]);
 
   const selectedProject = useMemo(
     () => projects.find((p) => p.path === selected) ?? null,
@@ -664,12 +681,6 @@ export default function App() {
         onCancel={() => void RepoService.cancelReclaim()}
       />
 
-      <StateModal
-        running={checkingStates}
-        progress={stateProgress}
-        onCancel={() => void RepoService.cancelStates()}
-      />
-
       <div className="flex min-h-0 flex-1">
         <Sidebar
           roots={roots}
@@ -697,16 +708,7 @@ export default function App() {
           onToggle={toggleSidebar}
           activeRoot={activeRoot}
           onSelectRoot={setActiveRoot}
-          view={projectView}
-          onView={changeView}
-          attention={attention.length}
-          checking={checkingStates}
-          checkedAt={
-            statesCheckedAt
-              ? new Date(statesCheckedAt).toLocaleString()
-              : null
-          }
-          onCheckStates={() => void checkStates()}
+          showFilters={view === "list"}
         />
 
         <main className="flex min-w-0 flex-1">
@@ -737,6 +739,20 @@ export default function App() {
             <>
               {/* The list of projects, of a fixed width. */}
               <div className="flex min-h-0 w-[440px] shrink-0 flex-col border-r border-line">
+                <ViewFilters
+                  view={projectView}
+                  onView={changeView}
+                  counts={viewCounts}
+                  checking={checkingStates}
+                  progress={stateProgress}
+                  checkedAt={
+                    statesCheckedAt
+                      ? new Date(statesCheckedAt).toLocaleString()
+                      : null
+                  }
+                  onCheck={() => void checkStates()}
+                  onCancel={() => void RepoService.cancelStates()}
+                />
                 <ProjectList
                   projects={filtered}
                   total={projects.length}

@@ -307,7 +307,6 @@ export const zh = {
   ruleAutoTag: "规则自动添加",
 
   // 视图筛选与状态
-  viewSection: "视图",
   filterAll: "全部",
   filterAttention: "需要关注",
   filterPinned: "置顶",
@@ -315,9 +314,7 @@ export const zh = {
   checkStates: "检查状态",
   checkingStates: "检查中",
   stateCheckedAt: "状态检查于 {when}",
-  statesRunning: "正在检查各项目的状态…",
   statesCancel: "停止检查",
-  statesPhase: "读取仓库状态",
   attentionEmpty: "没有需要关注的项目",
   attentionEmptyHint: "有未提交的改动、没推送的提交，或者落后远端的项目会出现在这里。",
   attentionDirty: "改动未提交",
@@ -645,7 +642,6 @@ export const zhTW: Record<MessageKey, string> = {
   "ruleNeedTag": "先新增一個標籤，規則才有東西可打。",
   "ruleAutoTag": "規則自動添加",
 
-  "viewSection": "檢視",
   "filterAll": "全部",
   "filterAttention": "需要關注",
   "filterPinned": "置頂",
@@ -653,9 +649,7 @@ export const zhTW: Record<MessageKey, string> = {
   "checkStates": "檢查狀態",
   "checkingStates": "檢查中",
   "stateCheckedAt": "狀態檢查於 {when}",
-  "statesRunning": "正在檢查各專案的狀態…",
   "statesCancel": "停止檢查",
-  "statesPhase": "讀取儲存庫狀態",
   "attentionEmpty": "沒有需要關注的專案",
   "attentionEmptyHint": "有未提交的變更、沒推上去的提交，或是落後遠端的專案會出現在這裡。",
   "attentionDirty": "變更未提交",
@@ -995,7 +989,6 @@ export const en: Record<MessageKey, string> = {
   ruleNeedTag: "Make a label first, so that the rules have something to put on.",
   ruleAutoTag: "Put on by a rule",
 
-  viewSection: "Views",
   filterAll: "All",
   filterAttention: "Needs attention",
   filterPinned: "Pinned",
@@ -1003,9 +996,7 @@ export const en: Record<MessageKey, string> = {
   checkStates: "Check state",
   checkingStates: "Checking",
   stateCheckedAt: "State checked {when}",
-  statesRunning: "Checking the state of every project…",
   statesCancel: "Stop checking",
-  statesPhase: "Reading repository state",
   attentionEmpty: "Nothing needs attention",
   attentionEmptyHint:
     "Projects with uncommitted changes, unpushed commits, or commits missing from the remote show up here.",
@@ -1330,7 +1321,6 @@ export const ja: Record<MessageKey, string> = {
   "ruleNeedTag": "先にタグを作ると、ルールで付けられます。",
   "ruleAutoTag": "ルールが付けました",
 
-  "viewSection": "表示",
   "filterAll": "すべて",
   "filterAttention": "要対応",
   "filterPinned": "ピン留め",
@@ -1338,9 +1328,7 @@ export const ja: Record<MessageKey, string> = {
   "checkStates": "状態を確認",
   "checkingStates": "確認中",
   "stateCheckedAt": "状態を確認した時刻 {when}",
-  "statesRunning": "各プロジェクトの状態を確認しています…",
   "statesCancel": "確認を止める",
-  "statesPhase": "リポジトリの状態を読み取り中",
   "attentionEmpty": "要対応のプロジェクトはありません",
   "attentionEmptyHint": "未コミットの変更、push していないコミット、リモートより遅れているプロジェクトがここに出ます。",
   "attentionDirty": "未コミットの変更",
