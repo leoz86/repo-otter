@@ -164,6 +164,33 @@ const REPO = "https://github.com/leoz86/repo-otter";
 /** SITE is the website of the app. */
 const SITE = "https://repootter.dev";
 
+/** NoteGroups shows the notes of a version in every language they are
+ *  written in. */
+function NoteGroups({
+  notes,
+}: {
+  notes: Record<string, string[]> | undefined;
+}) {
+  const groups = notesBy(notes);
+  if (groups.length === 0) return null;
+  return (
+    <>
+      {groups.map((group) => (
+        <div key={group.key} className="mt-1.5">
+          <div className="text-[10px] text-faint">{group.label}</div>
+          <ul className="space-y-0.5">
+            {group.notes.map((note) => (
+              <li key={note} className="text-[11px] leading-5 text-muted">
+                {note}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </>
+  );
+}
+
 /** AboutView tells what the app does, and what it is made of. */
 export function AboutView({ version }: Props) {
   const { t } = useI18n();
@@ -264,19 +291,7 @@ export function AboutView({ version }: Props) {
                 )}
               </div>
             )}
-            {current &&
-              notesBy(current.notes).map((group) => (
-                <div key={group.key} className="mt-1.5">
-                  <div className="text-[10px] text-faint">{group.label}</div>
-                  <ul className="space-y-0.5">
-                    {group.notes.map((note) => (
-                      <li key={note} className="text-[11px] leading-5 text-muted">
-                        {note}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
+            <NoteGroups notes={current?.notes} />
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <button
                 onClick={() => void checkUpdate()}
@@ -302,19 +317,7 @@ export function AboutView({ version }: Props) {
                 </button>
               )}
             </div>
-            {update?.newer &&
-              notesBy(update.notes).map((group) => (
-                <div key={group.key} className="mt-1.5">
-                  <div className="text-[10px] text-faint">{group.label}</div>
-                  <ul className="space-y-0.5">
-                    {group.notes.map((note) => (
-                      <li key={note} className="text-[11px] leading-5 text-muted">
-                        {note}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
+            {update?.newer && <NoteGroups notes={update.notes} />}
             {updateError && (
               <p className="mt-1.5 text-[11px] leading-5 text-danger">
                 {t("aboutUpdateFailed", { error: updateError })}

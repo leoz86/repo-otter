@@ -1,6 +1,28 @@
 {
-  "latest": "0.1.0-beta",
+  "latest": "0.1.1-beta",
   "releases": [
+    {
+      "version": "0.1.1-beta",
+      "date": "2026-11-29",
+      "notes": {
+        "zh-CN": [
+          "修掉 Windows 上选中左侧目录后不显示项目的问题：路径比较不再受斜杠方向影响。",
+          "「关于」页列出源码仓库与官网地址，版本记录区块挪到页首。",
+          "版本记录的说明按语言分列，中文与英文一起展示。",
+          "新增「检查更新」：按一下才联网一次，问官网有没有更新的版本。",
+          "官网上线「版本记录」区块，与应用读同一份记录。",
+          "打包脚本可以一键把安装包发到 Cloudflare R2 与 GitHub Release。"
+        ],
+        "en-US": [
+          "Fixes the directory list on Windows: the paths are no longer compared with the wrong kind of slash.",
+          "The About page lists the source repository and the website, and the release history moved to the top.",
+          "The notes of a release are written per language; Chinese and English are shown together.",
+          "A “check for updates” button that asks the website once, and only when it is pressed.",
+          "The website now has a release history section, reading the same record as the app.",
+          "The build script can publish the installers to Cloudflare R2 and to a GitHub release."
+        ]
+      }
+    },
     {
       "version": "0.1.0-beta",
       "date": "2026-11-29",

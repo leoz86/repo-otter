@@ -46,7 +46,7 @@ func TestEmbedded(t *testing.T) {
 }
 
 func TestParse(t *testing.T) {
-	record, err := Parse([]byte(`{"latest":"1.2.0","releases":[{"version":"1.2.0","date":"2026-01-02","notes":["a"]}]}`))
+	record, err := Parse([]byte(`{"latest":"1.2.0","releases":[{"version":"1.2.0","date":"2026-01-02","notes":{"zh-CN":["a"],"en-US":["b"]}}]}`))
 	if err != nil {
 		t.Fatalf("读版本记录出错：%v", err)
 	}
@@ -57,8 +57,11 @@ func TestParse(t *testing.T) {
 	if !ok {
 		t.Fatal("找不到 1.2.0")
 	}
-	if release.Date != "2026-01-02" || len(release.Notes) != 1 {
+	if release.Date != "2026-01-02" || len(release.Notes["zh-CN"]) != 1 {
 		t.Errorf("版本内容不对：%+v", release)
+	}
+	if len(release.Notes["en-US"]) != 1 {
+		t.Errorf("英文说明不对：%+v", release)
 	}
 	if _, err := Parse([]byte("not json")); err == nil {
 		t.Error("读坏的版本记录没有报错")
