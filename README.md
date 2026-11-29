@@ -1,10 +1,10 @@
 <table>
   <tr>
     <td width="88" valign="top">
-      <img src="resources/icon.png" width="88" alt="RepoOtter">
+      <img src="resources/icon.png" width="88" alt="獭库 RepoOtter">
     </td>
     <td valign="top">
-      <h1>RepoOtter</h1>
+      <h1>獭库 RepoOtter</h1>
       <p>扫描本机指定目录里的项目，弄清每个项目<strong>叫什么、占多大空间、用什么技术写的、README 说了什么</strong>，并把它们<strong>分类标记</strong>起来。</p>
       <p>全部在本地完成：<strong>不联网、不上传、不调用任何线上服务</strong>。项目里的技术栈由本地解析清单文件（<code>package.json</code>、<code>go.mod</code>、<code>requirements.txt</code>…）识别，语言由本地库 <a href="https://github.com/go-enry/go-enry">go-enry</a> 识别。</p>
     </td>
@@ -226,4 +226,8 @@ src/                       React 前端
 
 ## 许可
 
-MIT
+[GNU GPL v3](LICENSE)
+
+本项目以 GPL-3.0 发布。修改本项目源码并对外分发时，需同样以 GPL-3.0 发布，并保留原有的版权与许可声明。
+
+应用内「关于」页列出了项目自身与所用各个开源库的许可。

@@ -163,7 +163,10 @@ export function AboutView({ version }: Props) {
           <img src="/icon.png" alt="" className="h-20 w-20 shrink-0 rounded-2xl" />
           <div className="min-w-0">
             <div className="flex items-baseline gap-3">
-              <h1 className="text-[22px] font-semibold text-ink">RepoOtter</h1>
+              <h1 className="text-[22px] font-semibold text-ink">{t("aboutProductName")}</h1>
+              {t("aboutProductNameAlt") && (
+                <span className="text-[13px] text-faint">{t("aboutProductNameAlt")}</span>
+              )}
               <span className="rounded-md border border-line px-1.5 py-0.5 text-[11px] tabular-nums text-faint">
                 {t("aboutVersion", { version: version || "0.1.0" })}
               </span>
