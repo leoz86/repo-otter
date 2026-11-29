@@ -109,8 +109,9 @@ export default function App() {
   const [listMode, setListMode] = useState<ListMode>("cards");
   // The navigation on the left can be folded away.
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  // The directory whose projects are shown; none means every directory.
-  const [activeRoot, setActiveRoot] = useState<string | null>(null);
+  // The directory whose projects are shown; none means every directory
+  // that was scanned.
+  const [scope, setScope] = useState<string | null>(null);
   // What the analysis of the reclaimable space found.
   const [reclaim, setReclaim] = useState<ReclaimReport | null>(null);
   const [reclaimRunning, setReclaimRunning] = useState(false);
@@ -265,7 +266,7 @@ export default function App() {
       const root = await RepoService.pickRoot();
       if (!root.path) return;
       setRoots(await RepoService.roots());
-      setActiveRoot(root.path);
+      setScope(root.path);
       setPendingRoot(root);
     } catch (e) {
       setError(message(e));
@@ -472,9 +473,9 @@ export default function App() {
   // projects in order.
   const scoped = useMemo(() => {
     let list = projects;
-    if (activeRoot) {
-      const prefix = `${activeRoot}/`;
-      list = list.filter((p) => p.path === activeRoot || p.path.startsWith(prefix));
+    if (scope) {
+      const prefix = `${scope}/`;
+      list = list.filter((p) => p.path === scope || p.path.startsWith(prefix));
     }
     if (activeTags.length) {
       list = list.filter((p) => activeTags.every((t) => p.tags.includes(t)));
@@ -483,7 +484,7 @@ export default function App() {
       list = list.filter((p) => p.ecosystem === ecosystem);
     }
     return list;
-  }, [projects, activeRoot, activeTags, ecosystem]);
+  }, [projects, scope, activeTags, ecosystem]);
 
   // How many projects are in each group, within the scope. The numbers are
   // of the scope, so that they say how many there are to see.
@@ -639,6 +640,7 @@ export default function App() {
       />
 
       <div className="flex min-h-0 flex-1">
+        {(view === "list" || view === "space") && (
         <Sidebar
           roots={roots}
           tags={tags}
@@ -664,10 +666,11 @@ export default function App() {
           onOpenRules={() => setRulesOpen(true)}
           open={sidebarOpen}
           onToggle={toggleSidebar}
-          activeRoot={activeRoot}
-          onSelectRoot={setActiveRoot}
+          scope={scope}
+          onSelectScope={setScope}
           showFilters={view === "list"}
         />
+        )}
 
         <main className="flex min-w-0 flex-1">
           {view === "about" ? (
@@ -675,8 +678,8 @@ export default function App() {
           ) : view === "space" ? (
             <SpaceView
               roots={roots}
-              activeRoot={activeRoot}
-              onSelectRoot={setActiveRoot}
+              scope={scope}
+              onSelectScope={setScope}
               selected={selected}
               onSelect={setSelected}
               onReveal={(path) => {

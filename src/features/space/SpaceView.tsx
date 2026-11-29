@@ -18,11 +18,11 @@ import { cx } from "../../components/ui";
 
 interface Props {
   roots: Root[];
-  /** activeRoot is the directory that is picked in the navigation, or none
-   *  for every directory that was scanned. The space analysis is about
-   *  that one, as the list of projects is. */
-  activeRoot: string | null;
-  onSelectRoot: (path: string | null) => void;
+  /** scope is the directory that is picked in the navigation, or none for
+   *  every directory that was scanned. The space analysis is about that
+   *  one, as the list of projects is. */
+  scope: string | null;
+  onSelectScope: (path: string | null) => void;
   selected: string | null;
   onSelect: (path: string) => void;
   /** onReveal shows a path in the file manager of the desktop. */
@@ -49,8 +49,8 @@ type Section = "usage" | "reclaim";
 
 export function SpaceView({
   roots,
-  activeRoot,
-  onSelectRoot,
+  scope,
+  onSelectScope,
   selected,
   onSelect,
   onReveal,
@@ -100,7 +100,7 @@ export function SpaceView({
   // The drill goes back to the top when the scope changes.
   useEffect(() => {
     setDrill(null);
-  }, [activeRoot]);
+  }, [scope]);
 
   const drillInto = async (path: string, name: string) => {
     // A directory that was scanned is already measured.
@@ -127,12 +127,12 @@ export function SpaceView({
 
   // The folder that is shown: the one that is picked, or all of them
   // together when none is.
-  const folder = activeRoot ? (folders.get(activeRoot) ?? null) : null;
+  const folder = scope ? (folders.get(scope) ?? null) : null;
 
   // When no directory is picked, the tree is of the directories
   // themselves, so that the whole of the machine may be read at once.
   const allFolders = useMemo<SpaceAnalysis | null>(() => {
-    if (activeRoot || roots.length === 0) return null;
+    if (scope || roots.length === 0) return null;
     const children = roots.map((root) => ({
       name: root.name,
       path: root.path,
@@ -163,7 +163,7 @@ export function SpaceView({
       byCategory: mergeSlices(roots, folders, "byCategory"),
       byLanguage: mergeSlices(roots, folders, "byLanguage"),
     };
-  }, [activeRoot, roots, folders, t]);
+  }, [scope, roots, folders, t]);
 
   // The scope of the view: the directory that is picked, or all of them.
   const scopeView = useMemo<SpaceAnalysis | null>(() => {
@@ -256,13 +256,13 @@ export function SpaceView({
   return (
     <div className="flex min-w-0 flex-1 flex-col">
       <div className="flex items-center gap-2 border-b border-line px-4 py-2">
-        {activeRoot ? (
+        {scope ? (
           <>
             <span className="text-[12px] font-medium text-ink">
-              {folders.get(activeRoot)?.name ?? roots.find((r) => r.path === activeRoot)?.name}
+              {folders.get(scope)?.name ?? roots.find((r) => r.path === scope)?.name}
             </span>
             <button
-              onClick={() => onSelectRoot(null)}
+              onClick={() => onSelectScope(null)}
               className="rounded-md border border-line px-2 py-0.5 text-[11px] text-muted transition hover:text-ink"
             >
               {t("backToAll")}
@@ -297,7 +297,7 @@ export function SpaceView({
       {section === "reclaim" ? (
         <ReclaimView
           report={report}
-          scope={activeRoot}
+          scope={scope}
           onRunReclaim={onRunReclaim}
           onReveal={onReveal}
         />

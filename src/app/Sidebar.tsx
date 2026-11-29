@@ -30,9 +30,10 @@ interface Props {
   /** open tells whether the navigation is shown. */
   open: boolean;
   onToggle: () => void;
-  /** activeRoot is the directory whose projects are shown, or none. */
-  activeRoot: string | null;
-  onSelectRoot: (path: string | null) => void;
+  /** scope is the directory whose projects are shown, or none for every
+   *  directory that was scanned. */
+  scope: string | null;
+  onSelectScope: (path: string | null) => void;
   activeTags: string[];
   ecosystem: string | null;
   scanning: boolean;
@@ -62,8 +63,8 @@ export function Sidebar({
   summaries,
   open,
   onToggle,
-  activeRoot,
-  onSelectRoot,
+  scope,
+  onSelectScope,
   activeTags,
   ecosystem,
   scanning,
@@ -108,9 +109,9 @@ export function Sidebar({
           <div className="flex-1 overflow-y-auto px-3 pb-4">
             <div className="flex items-center justify-between pb-1">
               <Label>{t("scanFolders")}</Label>
-              {activeRoot && (
+              {scope && (
                 <button
-                  onClick={() => onSelectRoot(null)}
+                  onClick={() => onSelectScope(null)}
                   className="rounded px-1 text-[10px] text-accent transition hover:underline"
                 >
                   {t("allFolders")}
@@ -132,16 +133,14 @@ export function Sidebar({
                     key={root.path}
                     className={cx(
                       "group flex items-center gap-1.5 rounded-md px-1.5 py-1.5 transition",
-                      activeRoot === root.path
+                      scope === root.path
                         ? "bg-accent-soft"
                         : "hover:bg-elevated",
                     )}
                   >
                     <button
                       onClick={() =>
-                        onSelectRoot(
-                          activeRoot === root.path ? null : root.path,
-                        )
+                        onSelectScope(scope === root.path ? null : root.path)
                       }
                       title={root.path}
                       className="min-w-0 flex-1 text-left"
@@ -149,7 +148,7 @@ export function Sidebar({
                       <div
                         className={cx(
                           "truncate text-[12px]",
-                          activeRoot === root.path
+                          scope === root.path
                             ? "font-medium text-accent"
                             : "text-ink",
                         )}
@@ -186,6 +185,7 @@ export function Sidebar({
                 );
               })}
             </div>
+
             <button
               onClick={onAddRoot}
               disabled={scanning}
