@@ -199,8 +199,11 @@ if [ -z "$artifacts" ]; then
   exit 1
 fi
 
-# The checksums of the files: a download can be checked with them.
-SUMS=$(mktemp)
+# The checksums of the files: a download can be checked with them. The file
+# is named SHA256SUMS from the start, for the name is what the release
+# shows.
+SUMS_DIR=$(mktemp -d)
+SUMS="$SUMS_DIR/SHA256SUMS"
 python3 - $artifacts >"$SUMS" <<'PYSUM'
 import hashlib
 import os
