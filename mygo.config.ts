@@ -4,7 +4,7 @@ export default defineConfig({
   name: "RepoOtter",
   slug: "repo-otter",
   identifier: "com.qiawen.repootter",
-  version: "0.1.1-beta",
+  version: "0.1.2-beta",
   // `mygo dev` runs devCommand and loads devUrl; `mygo build` runs
   // buildCommand and embeds frontendDist into the app.
   devUrl: "http://localhost:5173",

@@ -267,7 +267,31 @@ export function DetailPanel({
         {tab === "overview" && (
           <div className="space-y-5">
             <div>
-              <Label>{t("sectionNote")}</Label>
+              <Label large>{t("sectionSource")}</Label>
+              <Field label={t("name")} mono>
+                {project.name}
+                <span className="ml-2 text-[10px] text-faint">
+                  {project.nameSource === "git" ? t("nameFromGit") : t("nameFromFolder")}
+                </span>
+              </Field>
+              {project.remote && (
+                <Field label={t("remote")}>
+                  <RemoteLink project={project} onOpen={onOpenRemote} />
+                </Field>
+              )}
+              {project.manifests.length > 0 && (
+                <Field label={t("manifests")}>
+                  <span className="flex flex-wrap gap-1">
+                    {project.manifests.map((m) => (
+                      <Chip key={m}>{m}</Chip>
+                    ))}
+                  </span>
+                </Field>
+              )}
+            </div>
+
+            <div>
+              <Label large>{t("sectionNote")}</Label>
               <div className="flex items-start gap-2">
                 <textarea
                   value={note}
@@ -293,12 +317,12 @@ export function DetailPanel({
             </div>
 
             <div>
-              <Label>{t("sectionState")}</Label>
+              <Label large>{t("sectionState")}</Label>
               <StateFacts project={project} />
             </div>
 
             <div>
-              <Label>{t("sectionTags")}</Label>
+              <Label large>{t("sectionTags")}</Label>
               {tags.length === 0 ? (
                 <p className="text-[12px] text-faint">{t("noTags")}</p>
               ) : (
@@ -335,7 +359,7 @@ export function DetailPanel({
             </div>
 
             <div>
-              <Label>{t("sectionStack")}</Label>
+              <Label large>{t("sectionStack")}</Label>
               {project.stack.length ? (
                 <div className="flex flex-wrap gap-1">
                   {project.stack.map((item) => (
@@ -349,7 +373,7 @@ export function DetailPanel({
 
             {project.aiModels.length > 0 && (
               <div>
-                <Label>{t("sectionAIModels")}</Label>
+                <Label large>{t("sectionAIModels")}</Label>
                 <div className="space-y-1">
                   {project.aiModels.slice(0, 8).map((model) => (
                     <div
@@ -380,7 +404,7 @@ export function DetailPanel({
             )}
 
             <div>
-              <Label>{t("sectionLanguages")}</Label>
+              <Label large>{t("sectionLanguages")}</Label>
               <div className="space-y-1">
                 {project.languages.slice(0, 6).map((lang) => (
                   <div key={lang.name} className="flex items-center gap-2">
@@ -406,7 +430,7 @@ export function DetailPanel({
             </div>
 
             <div>
-              <Label>{t("sectionSize")}</Label>
+              <Label large>{t("sectionSize")}</Label>
               <div className="mb-2 flex h-2 overflow-hidden rounded-full bg-line">
                 {[
                   { label: t("sourceSize"), value: project.sourceSize, color: "#4f46e5" },
@@ -445,30 +469,6 @@ export function DetailPanel({
                 )}
                 <Field label={t("lastModified")}>{formatDate(project.modified, t)}</Field>
               </div>
-            </div>
-
-            <div>
-              <Label>{t("sectionSource")}</Label>
-              <Field label={t("name")} mono>
-                {project.name}
-                <span className="ml-2 text-[10px] text-faint">
-                  {project.nameSource === "git" ? t("nameFromGit") : t("nameFromFolder")}
-                </span>
-              </Field>
-              {project.remote && (
-                <Field label={t("remote")}>
-                  <RemoteLink project={project} onOpen={onOpenRemote} />
-                </Field>
-              )}
-              {project.manifests.length > 0 && (
-                <Field label={t("manifests")}>
-                  <span className="flex flex-wrap gap-1">
-                    {project.manifests.map((m) => (
-                      <Chip key={m}>{m}</Chip>
-                    ))}
-                  </span>
-                </Field>
-              )}
             </div>
           </div>
         )}

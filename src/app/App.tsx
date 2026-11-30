@@ -37,6 +37,7 @@ import { TagRulesModal } from "../features/tags/TagRulesModal";
 import { TagEditorModal } from "../features/tags/TagEditorModal";
 import { RemoveFolderModal } from "../features/scan/ConfirmModal";
 import { underDir } from "../lib/paths";
+import { mergeScan } from "../lib/scan";
 import { I18nProvider, type Theme } from "../i18n";
 import { translate, type Lang, type MessageKey } from "../lib/i18n";
 import { errorMessage } from "../lib/format";
@@ -135,22 +136,33 @@ export default function App() {
     setPendingRoot(null);
     setSelected(null);
     setScanDone(null);
-    // Only the projects of the directories that are scanned are shown while
-    // the scan goes on; the others stay where they are.
-    const kept = root ? projects.filter((p) => underDir(p.path, root)) : [];
-    setProjects(kept);
+    // Only the projects of the directory that is scanned are replaced by
+    // what the scan finds. The projects of the other directories stay in
+    // the list, for they were not looked at again.
+    const existing = projects;
+    const others = root ? existing.filter((p) => !underDir(p.path, root)) : [];
+    // The projects of the directory that is scanned are shown as they were
+    // until the scan finds them again, so that the list does not empty
+    // itself while the scan runs.
+    const found = new Map<string, Project>();
+    for (const p of root ? existing.filter((p) => underDir(p.path, root)) : []) {
+      found.set(p.path, p);
+    }
+    setProjects([...others, ...found.values()]);
     try {
       const channel = new Channel<Project>();
       const done = RepoService.scan({ ...options, root: root ?? "" }, channel);
       const buffer: Project[] = [];
       for await (const project of channel) {
         buffer.push(project);
-        if (buffer.length % 25 === 0) setProjects([...buffer]);
+        found.set(project.path, project);
+        if (buffer.length % 25 === 0) setProjects([...others, ...found.values()]);
       }
       await done;
-      setProjects(buffer);
+      const merged = mergeScan(existing, root, buffer);
+      setProjects(merged);
       // 扫完就展示第一个项目。
-      setSelected(buffer[0]?.path ?? null);
+      setSelected(buffer[0]?.path ?? merged[0]?.path ?? null);
       setScanDone(t2("scanDone", { count: buffer.length }));
       const [changes, summaries] = await Promise.all([
         RepoService.lastDiff(),

@@ -72,10 +72,23 @@ export function SizeBar({
   );
 }
 
-/** Label is the title of a part of the interface. */
-export function Label({ children }: { children: ReactNode }) {
+/** Label is the title of a part of the interface. The bigger one is used
+ *  where the title stands on its own, as in the details of a project. */
+export function Label({
+  children,
+  large,
+}: {
+  children: ReactNode;
+  /** large makes the title a size bigger. */
+  large?: boolean;
+}) {
   return (
-    <div className="px-1 pb-1.5 text-[10px] font-semibold tracking-wider text-faint uppercase">
+    <div
+      className={cx(
+        "px-1 pb-1.5 font-semibold tracking-wider text-faint uppercase",
+        large ? "text-[12px]" : "text-[10px]",
+      )}
+    >
       {children}
     </div>
   );

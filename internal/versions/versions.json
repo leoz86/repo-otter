@@ -1,6 +1,22 @@
 {
-  "latest": "0.1.1-beta",
+  "latest": "0.1.2-beta",
   "releases": [
+    {
+      "version": "0.1.2-beta",
+      "date": "2026-11-30",
+      "notes": {
+        "zh-CN": [
+          "修掉只扫描一个目录时其它目录的已扫描信息被清空的问题：其它目录的项目留在列表里，不会被要求重新扫描。",
+          "项目详情概览页的「来源信息」版块挪到最上面，先看项目来自哪里。",
+          "概览页各版块的标题放大一号，更容易看清。"
+        ],
+        "en-US": [
+          "Fixes the scan of a single directory clearing the results of the other directories: their projects stay in the list, and nothing has to be scanned again.",
+          "The “source” section of the project details moved to the top, so where a project comes from is seen first.",
+          "The titles of the sections in the overview are a size bigger."
+        ]
+      }
+    },
     {
       "version": "0.1.1-beta",
       "date": "2026-11-29",
