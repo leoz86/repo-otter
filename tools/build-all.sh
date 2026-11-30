@@ -103,7 +103,7 @@ fi
 CURRENT=$(sed -n 's/.*version: "\([^"]*\)".*/\1/p' mygo.config.ts | head -1)
 echo "== 版本：$CURRENT"
 
-PLATFORMS="${PLATFORMS:-darwin/arm64,windows/amd64,windows/arm64,linux/amd64,linux/arm64}"
+PLATFORMS="${PLATFORMS:-darwin/arm64,darwin/amd64,windows/amd64,windows/arm64,linux/amd64,linux/arm64}"
 
 # The Windows installer is made with the NSIS compiler of a container.
 if command -v docker >/dev/null 2>&1; then

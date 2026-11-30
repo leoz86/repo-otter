@@ -13,13 +13,21 @@
 #   R2_BUCKET      the bucket the installers go to (repootter-releases)
 #   R2_PUBLIC_URL  the address they are served at (https://releases.repootter.dev)
 #   GH_REPO        the GitHub repository (taken from the remote when unset)
-#   WRANGLER       the wrangler command (npx --yes wrangler@latest by default)
+#   WRANGLER       the wrangler command (the one in node_modules by default)
+#   GH_RELEASE_ASSETS  what the GitHub release carries: checksums (the
+#                      default) or all (the installers too)
 #
 # The version is the one in mygo.config.ts unless --version says otherwise.
+#
+# The installers go to R2 only. The GitHub release carries the release
+# notes, the record of the versions and the checksums. Putting the
+# installers on GitHub as well means sending them up twice — nearly a
+# hundred megabytes each time, over a line that is slow on the way up.
 set -e
 
 cd "$(dirname "$0")/.."
 ROOT=$(pwd)
+publish_started=$(date +%s)
 
 VERSION=""
 ONLY=""
@@ -29,7 +37,18 @@ NOTES_FILE=""
 R2_BUCKET="${R2_BUCKET:-repootter-releases}"
 R2_PUBLIC_URL="${R2_PUBLIC_URL:-https://releases.repootter.dev}"
 R2_FILES_BUCKET="${R2_FILES_BUCKET:-repootter-files}"
-WRANGLER="${WRANGLER:-npx --yes wrangler@latest}"
+
+# The wrangler command: the one installed in this repository, so that
+# every call does not ask the npm registry for the latest version first.
+# WRANGLER can still point somewhere else.
+WRANGLER_VERSION="4.169.0"
+if [ -z "$WRANGLER" ]; then
+  if [ -x "$ROOT/node_modules/.bin/wrangler" ]; then
+    WRANGLER="$ROOT/node_modules/.bin/wrangler"
+  else
+    WRANGLER="npx --yes wrangler@$WRANGLER_VERSION"
+  fi
+fi
 
 # The record of the versions: one file, and the notes of every release.
 RECORD="internal/versions/versions.json"
@@ -91,29 +110,114 @@ run() {
   fi
 }
 
-# The files to publish: the installers of every platform, and nothing else.
-# The bare executables (RepoOtter.exe, repo-otter) are not for people.
+# megabytes of a file, one decimal.
+mb_of() {
+  size=$(wc -c <"$1" | tr -d ' ')
+  awk -v b="$size" 'BEGIN { printf "%.1f\n", b / 1048576 }'
+}
+
+# size_of a file, in the unit that says something.
+size_of() {
+  size=$(wc -c <"$1" | tr -d ' ')
+  awk -v b="$size" 'BEGIN {
+    if (b < 1048576) printf "%.0f KB", b / 1024
+    else printf "%.1f MB", b / 1048576
+  }'
+}
+
+# while_uploading keeps a clock running under the line that is being
+# uploaded. Without it a slow uplink looks like a command that has hung,
+# and there is no telling whether anything is still happening.
+while_uploading() {
+  pid=$1
+  since=$2
+  log=$3
+  if [ -t 1 ]; then
+    while kill -0 "$pid" 2>/dev/null; do
+      printf '\r         %ss   ' $(( $(date +%s) - since ))
+      sleep 1
+    done
+    printf '\r\033[K'
+  fi
+  if wait "$pid"; then
+    return 0
+  fi
+  echo "         没有传上去："
+  sed -e 's/^/         | /' "$log"
+  return 1
+}
+
+# put_remote uploads one file to a bucket, and says how big it is and how
+# long it took, so that the progress is visible file by file.
+put_remote() {
+  bucket=$1
+  key=$2
+  file=$3
+  type=$4
+  label=$5
+  printf '   %s %s（%s）\n' "$label" "$key" "$(size_of "$file")"
+  if [ -n "$DRY_RUN" ]; then
+    echo "     (dry-run) $WRANGLER r2 object put $bucket/$key --remote --file $file --content-type $type"
+    return 0
+  fi
+  log=$(mktemp)
+  since=$(date +%s)
+  $WRANGLER r2 object put "$bucket/$key" --remote --file "$file" --content-type "$type" >"$log" 2>&1 &
+  if while_uploading $! "$since" "$log"; then
+    took=$(( $(date +%s) - since ))
+    [ "$took" -lt 1 ] && took=1
+    printf '         完成，%ss（%s MB/s）\n' "$took" "$(awk -v m="$(mb_of "$file")" -v s="$took" 'BEGIN { printf "%.1f", m / s }')"
+    rm -f "$log"
+    return 0
+  fi
+  rm -f "$log"
+  return 1
+}
+
+# The files to publish: the installers of this version, and nothing else.
+# The bare executables (RepoOtter.exe, repo-otter) are not for people, and
+# the leftovers of an older version in build/ stay where they are.
+#
+# The .deb and the .rpm write the version with a ~ where the version has
+# a -.
+tilde_version=$(printf '%s' "$VERSION" | tr '-' '~')
 artifacts=""
-for dir in "$ROOT"/build/*/; do
-  [ -d "$dir" ] || continue
-  for file in "$dir"*; do
-    [ -f "$file" ] || continue
-    name=$(basename "$file")
-    case "$name" in
-      repo-otter-*.dmg | repo-otter-setup-*.exe | repo-otter-*.tar.gz | repo-otter_*.deb | repo-otter-*.rpm)
-        artifacts="$artifacts $file"
-        ;;
-    esac
-  done
+for file in \
+  "$ROOT"/build/*/repo-otter-"$VERSION"-*.dmg \
+  "$ROOT"/build/*/repo-otter-setup-"$VERSION"-*.exe \
+  "$ROOT"/build/*/repo-otter-"$VERSION"-linux-*.tar.gz \
+  "$ROOT"/build/*/repo-otter_"$tilde_version"_*.deb \
+  "$ROOT"/build/*/repo-otter-"$tilde_version"-*.rpm
+do
+  [ -f "$file" ] || continue
+  artifacts="$artifacts $file"
 done
+artifacts="${artifacts# }"
 
 if [ -z "$artifacts" ]; then
-  echo "build/ 里没有可发布的产物，先跑 tools/build-all.sh" >&2
+  echo "build/ 里没有 $VERSION 的可发布产物，先跑 tools/build-all.sh" >&2
   exit 1
 fi
 
+# The checksums of the files: a download can be checked with them.
+SUMS=$(mktemp)
+python3 - $artifacts >"$SUMS" <<'PYSUM'
+import hashlib
+import os
+import sys
+
+for path in sys.argv[1:]:
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            digest.update(chunk)
+    print(f"{digest.hexdigest()}  {os.path.basename(path)}")
+PYSUM
+
 echo "== 发布版本 $VERSION"
-echo "   产物：$(echo "$artifacts" | wc -w | tr -d ' ') 个"
+count=$(echo "$artifacts" | wc -w | tr -d ' ')
+total_mb=$(for f in $artifacts; do mb_of "$f"; done | awk '{ s += $1 } END { printf "%.1f", s }')
+echo "   产物：$count 个，共 $total_mb MB"
 
 # The GitHub repository: told, or read from the remote.
 if [ -z "$GH_REPO" ]; then
@@ -260,19 +364,22 @@ content_type() {
 # ── Cloudflare R2 ──────────────────────────────────────────────
 if [ "$DO_R2" = 1 ]; then
   echo
-  echo "== 上传到 R2：$R2_BUCKET"
+  echo "== 上传到 R2：${R2_BUCKET}（$count 个文件，共 $total_mb MB）"
+  r2_started=$(date +%s)
+  index=0
   for file in $artifacts; do
+    index=$((index + 1))
     name=$(basename "$file")
     type=$(content_type "$name")
     # Sometimes the upload hangs halfway. It is tried again once before
     # giving up.
     uploaded=0
     for try in 1 2; do
-      if run $WRANGLER r2 object put "$R2_BUCKET/$name" --remote --file "$file" --content-type "$type"; then
+      if put_remote "$R2_BUCKET" "$name" "$file" "$type" "[$index/$count]"; then
         uploaded=1
         break
       fi
-      echo "   $name 没有传上去，再试一次"
+      echo "         $name 没有传上去，再试一次"
     done
     if [ "$uploaded" = 0 ]; then
       echo "   $name 传不上去，先停在这里" >&2
@@ -281,11 +388,15 @@ if [ "$DO_R2" = 1 ]; then
   done
   echo "   下载地址：$R2_PUBLIC_URL/<文件名>"
 
+  # The checksums go next to the files, in the same bucket.
+  put_remote "$R2_BUCKET" "SHA256SUMS" "$SUMS" "text/plain" "[--]"
+
   # The record of the versions goes to the bucket of the files, so that the
   # website and the app can read it.
   if [ -f "$RECORD" ]; then
-    run $WRANGLER r2 object put "$R2_FILES_BUCKET/versions.json" --remote --file "$RECORD" --content-type application/json
+    put_remote "$R2_FILES_BUCKET" "versions.json" "$RECORD" "application/json" "[--]"
   fi
+  echo "   R2 传完了，用了 $(( $(date +%s) - r2_started ))s"
 fi
 
 # ── GitHub ────────────────────────────────────────────────────
@@ -305,8 +416,15 @@ if [ "$DO_GITHUB" = 1 ]; then
   GH_CONFIG_DIR="${GH_CONFIG_DIR:-$HOME/.config/gh}"
   export GH_CONFIG_DIR
 
-  assets="$artifacts"
+  # The GitHub release carries the notes, the record of the versions and
+  # the checksums. The installers stay on R2, unless they are asked for
+  # here as well (GH_RELEASE_ASSETS=all).
+  assets=""
+  if [ "${GH_RELEASE_ASSETS:-checksums}" = "all" ]; then
+    assets="$artifacts"
+  fi
   [ -f "$RECORD" ] && assets="$assets $RECORD"
+  [ -n "$SUMS" ] && assets="$assets $SUMS"
 
   if gh release view "v$VERSION" --repo "$GH_REPO" >/dev/null 2>&1; then
     echo "   已有这个 Release，重新上传产物"
@@ -317,7 +435,20 @@ if [ "$DO_GITHUB" = 1 ]; then
     # shellcheck disable=SC2086
     run gh release create "v$VERSION" $assets --title "獭库 RepoOtter $VERSION" --notes-file "$NOTES" --repo "$GH_REPO"
   fi
+
+  # The installers that an earlier release still carries are taken off.
+  # They are on R2 now, and GitHub would keep them forever.
+  if [ "${GH_RELEASE_ASSETS:-checksums}" != "all" ]; then
+    for asset in $(gh release view "v$VERSION" --repo "$GH_REPO" --json assets --jq '.assets[].name' 2>/dev/null); do
+      case "$asset" in
+        repo-otter-*.dmg | repo-otter-setup-*.exe | repo-otter-*.tar.gz | repo-otter_*.deb | repo-otter-*.rpm)
+          echo "   从 GitHub 上撤下 ${asset}（R2 上有）"
+          run gh release delete-asset "v$VERSION" "$asset" --repo "$GH_REPO" --yes
+          ;;
+      esac
+    done
+  fi
 fi
 
 echo
-echo "== 发布完成：v$VERSION"
+echo "== 发布完成：v$VERSION（用了 $(( $(date +%s) - publish_started ))s）"
