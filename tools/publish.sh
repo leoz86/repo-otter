@@ -37,11 +37,16 @@ NOTES_FILE=""
 R2_BUCKET="${R2_BUCKET:-repootter-releases}"
 R2_PUBLIC_URL="${R2_PUBLIC_URL:-https://releases.repootter.dev}"
 R2_FILES_BUCKET="${R2_FILES_BUCKET:-repootter-files}"
-# The files that are replaced on every release (the record of the versions,
-# the manifests of the update and the archives they name) are cached by
-# Cloudflare for hours under the same name. The app would then read an
-# older manifest, and download an archive that does not match its
-# signature. They are cached for a short time only.
+# The files that are replaced under the same name are cached by Cloudflare
+# for hours: the record of the versions, the manifests of the update and
+# the archives they name. The app would then read an older manifest, and
+# download an archive that does not match its signature. A build that
+# makes the next release reads those files too, and would make its
+# delta from an archive that is not the one the manifest names. They are
+# cached for a short time only.
+#
+# The installers keep the long cache: their names carry the version, so a
+# new build never replaces them.
 UPDATE_CACHE="${UPDATE_CACHE:-max-age=300}"
 
 # The wrangler command: the one installed in this repository, so that
