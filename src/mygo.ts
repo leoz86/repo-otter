@@ -664,7 +664,7 @@ export const RepoService = {
   lastDiff: bind<[], ScanDiff>("RepoService.LastDiff", () => []),
   /** MarkOpened remembers that the project at path was opened. */
   markOpened: bind<[string], void>("RepoService.MarkOpened", (path: string) => [path]),
-  /** OpenExternal opens an address in the browser of the desktop. */
+  /** OpenExternal opens a web address in the system browser. */
   openExternal: bind<[string], void>("RepoService.OpenExternal", (url: string) => [url]),
   /** OpenWith opens the project at path in the editor with this id. */
   openWith: bind<[string, string], void>("RepoService.OpenWith", (path: string, id: string) => [path, id]),

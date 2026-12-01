@@ -1,6 +1,22 @@
 {
-  "latest": "0.1.2-beta",
+  "latest": "0.1.3-beta",
   "releases": [
+    {
+      "version": "0.1.3-beta",
+      "date": "2026-12-01",
+      "notes": {
+        "zh-CN": [
+          "应用里点开的网页链接（README、正文中的外链）改到系统浏览器打开，应用窗口不再被带着跳转。",
+          "右键菜单去掉了后退、前进、重新加载、在新窗口打开链接等浏览器项，只保留应用用得上的操作。",
+          "对外打开只接受 http(s) 链接，其它地址会被拒绝。"
+        ],
+        "en-US": [
+          "Links opened inside the app (in READMEs and in-content) now open in the system browser; the app window no longer navigates away.",
+          "The right-click menu drops browser items such as Back, Forward, Reload and Open Link in New Window, keeping only what the app needs.",
+          "Only http(s) addresses are accepted for opening externally; anything else is refused."
+        ]
+      }
+    },
     {
       "version": "0.1.2-beta",
       "date": "2026-11-30",

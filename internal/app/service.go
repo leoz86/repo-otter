@@ -21,12 +21,13 @@ import (
 )
 
 var (
-	errEmptyTagName      = errors.New("标签名不能为空")
-	errEmptyRulePatterns = errors.New("规则里至少要有一个关键词")
-	errNoRoots           = errors.New("还没有添加要扫描的目录")
-	errUnknownLang       = errors.New("不认识这种语言")
-	errUnknownTag        = errors.New("没有这个标签")
-	errUnknownTheme      = errors.New("不认识这种主题")
+	errEmptyTagName       = errors.New("标签名不能为空")
+	errEmptyRulePatterns  = errors.New("规则里至少要有一个关键词")
+	errNoRoots            = errors.New("还没有添加要扫描的目录")
+	errUnknownLang        = errors.New("不认识这种语言")
+	errUnknownTag         = errors.New("没有这个标签")
+	errUnknownTheme       = errors.New("不认识这种主题")
+	errInvalidExternalURL = errors.New("只有 HTTP(S) 链接可以在系统浏览器中打开")
 )
 
 // RepoService is what the frontend calls.
@@ -195,10 +196,14 @@ func (s *RepoService) Reveal(path string) error {
 	return nil
 }
 
-// OpenExternal opens an address in the browser of the desktop.
+// OpenExternal opens a web address in the system browser.
 func (s *RepoService) OpenExternal(url string) error {
+	url = strings.TrimSpace(url)
 	if url == "" {
 		return nil
+	}
+	if !isWebURL(url) {
+		return errInvalidExternalURL
 	}
 	return mygo.Shell.OpenExternal(url)
 }
@@ -354,7 +359,7 @@ func Run() {
 	mygo.Bind(svc)
 
 	mygo.App.WhenReady(func() {
-		mygo.NewWindow(mygo.WindowOptions{
+		win := mygo.NewWindow(mygo.WindowOptions{
 			Title:           "RepoOtter",
 			Width:           1280,
 			Height:          820,
@@ -364,6 +369,7 @@ func Run() {
 			StateKey:        "main",
 			URL:             "/",
 		})
+		configureLinkHandling(win)
 	})
 	if err := mygo.App.Run(); err != nil {
 		log.Fatal(err)
