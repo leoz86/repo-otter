@@ -121,7 +121,12 @@ PLATFORMS="${PLATFORMS:-darwin/arm64,darwin/amd64,windows/amd64,windows/arm64,li
 # The Windows installer is made with the NSIS compiler of a container.
 if command -v docker >/dev/null 2>&1; then
   echo "== 准备 NSIS 编译器（容器）"
-  docker build -t "${NSIS_IMAGE:-nsis-local}" "$ROOT/tools/makensis-docker"
+  # The image is only built when it is not there yet: building it again
+  # asks the registry for the base image, which fails when the network to
+  # it is slow or down.
+  if ! docker image inspect "${NSIS_IMAGE:-nsis-local}" >/dev/null 2>&1; then
+    docker build -t "${NSIS_IMAGE:-nsis-local}" "$ROOT/tools/makensis-docker"
+  fi
   PATH="$ROOT/tools/makensis-docker:$PATH"
   export PATH
 fi
