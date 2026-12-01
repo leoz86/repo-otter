@@ -20,8 +20,10 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { isCallError } from "mygo-runtime";
 import { useI18n } from "../../i18n";
-import { RepoService, type UpdateInfo, type VersionRecord } from "../../mygo";
+import { RepoService, type SelfUpdateInfo, type UpdateInfo, type VersionRecord } from "../../mygo";
+import { events } from "../../mygo";
 import { errorMessage } from "../../lib/format";
 import { notesBy } from "../../lib/versions";
 import type { MessageKey } from "../../lib/i18n";
@@ -200,6 +202,12 @@ export function AboutView({ version }: Props) {
   const [update, setUpdate] = useState<UpdateInfo | null>(null);
   const [checking, setChecking] = useState(false);
   const [updateError, setUpdateError] = useState("");
+  // Whether the app can update itself, and whether a newer version is
+  // there to install.
+  const [selfUpdate, setSelfUpdate] = useState<SelfUpdateInfo | null>(null);
+  // The progress of the download of the update.
+  const [installing, setInstalling] = useState(false);
+  const [installProgress, setInstallProgress] = useState<number | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -211,6 +219,14 @@ export function AboutView({ version }: Props) {
     return () => {
       alive = false;
     };
+  }, []);
+
+  // The download of an update tells how far it has come.
+  useEffect(() => {
+    const off = events.selfUpdateProgress.on((p) => {
+      if (p.total > 0) setInstallProgress(Math.round((p.downloaded / p.total) * 100));
+    });
+    return off;
   }, []);
 
   // The notes of the version that runs.
@@ -225,10 +241,32 @@ export function AboutView({ version }: Props) {
     setUpdateError("");
     try {
       setUpdate(await RepoService.checkUpdate());
+      // The app may also be able to update itself, without the website.
+      setSelfUpdate(await RepoService.selfUpdate());
     } catch (e) {
       setUpdateError(errorMessage(e));
     } finally {
       setChecking(false);
+    }
+  };
+
+  // installUpdate downloads the newer version, puts it in place of this
+  // one, and starts the app again. The app quits while the new version
+  // takes over, so the call ends in an error: that is the expected end,
+  // not a failure, and nothing is shown to the user.
+  const installUpdate = async () => {
+    setInstalling(true);
+    setUpdateError("");
+    setInstallProgress(0);
+    try {
+      await RepoService.installUpdate();
+    } catch (e) {
+      // The app is on its way out; the new version takes over.
+      if (!isCallError(e)) {
+        setUpdateError(errorMessage(e));
+        setInstalling(false);
+        setInstallProgress(null);
+      }
     }
   };
 
@@ -316,8 +354,29 @@ export function AboutView({ version }: Props) {
                   {t("aboutDownload")}
                 </button>
               )}
+              {selfUpdate?.available && (
+                <button
+                  onClick={() => void installUpdate()}
+                  disabled={installing}
+                  className="rounded-md bg-accent px-2 py-1 text-[11px] text-white transition hover:bg-accent-deep disabled:opacity-50"
+                >
+                  {installing
+                    ? installProgress !== null
+                      ? t("aboutInstalling", { percent: installProgress })
+                      : t("aboutInstallingWait")
+                    : t("aboutInstall")}
+                </button>
+              )}
             </div>
             {update?.newer && <NoteGroups notes={update.notes} />}
+            {selfUpdate?.available && selfUpdate.notes && (
+              <div className="mt-1.5">
+                <div className="text-[10px] text-faint">{t("aboutUpdateNotes")}</div>
+                <p className="whitespace-pre-wrap text-[11px] leading-5 text-muted">
+                  {selfUpdate.notes}
+                </p>
+              </div>
+            )}
             {updateError && (
               <p className="mt-1.5 text-[11px] leading-5 text-danger">
                 {t("aboutUpdateFailed", { error: updateError })}

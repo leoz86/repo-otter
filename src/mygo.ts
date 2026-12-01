@@ -429,6 +429,29 @@ export interface ScanSummary {
   size: number;
 }
 
+/** SelfUpdateInfo 说明能不能自己更新，以及有没有新版本。 */
+export interface SelfUpdateInfo {
+  /**
+   * Enabled 说明这个版本带自更新（构建时写入了更新源与公钥），
+   * 并且装在能写入的地方。
+   */
+  enabled: boolean;
+  /** Available 说明有更新的版本可以安装。 */
+  available: boolean;
+  /** Version 是那个新版本的版本号。 */
+  version: string;
+  /** Notes 是新版本的发布说明（Markdown）。 */
+  notes: string;
+}
+
+/** SelfUpdateProgress 是自更新下载的进度。 */
+export interface SelfUpdateProgress {
+  /** Downloaded 是已经下载的字节数。 */
+  downloaded: number;
+  /** Total 是整个更新包的字节数。 */
+  total: number;
+}
+
 /** Settings are the things the user can change. */
 export interface Settings {
   /** Lang is the language of the interface: zh-CN or en-US. */
@@ -660,6 +683,13 @@ export const RepoService = {
    * machine are told apart from the ones the remote has.
    */
   history: bind<[string, string, number], GitLog>("RepoService.History", (path: string, branch: string, limit: number) => [path, branch, limit]),
+  /**
+   * InstallUpdate 下载新版本、装上，然后重新启动应用。
+   *
+   * 下载的进度通过 SelfUpdateProgressEvent 发给页面。装好后应用会退出，
+   * 新的版本由新的进程接手。
+   */
+  installUpdate: bind<[], void>("RepoService.InstallUpdate", () => []),
   /** LastDiff tells what the scan that ran last found to be changed. */
   lastDiff: bind<[], ScanDiff>("RepoService.LastDiff", () => []),
   /** MarkOpened remembers that the project at path was opened. */
@@ -698,6 +728,12 @@ export const RepoService = {
   scan: bind<[ScanOptions, Channel<Project>], void>("RepoService.Scan", (opts: ScanOptions, out: Channel<Project>) => [opts, out]),
   /** ScanSummaries tell what the scans that were kept found, and when they ran. */
   scanSummaries: bind<[], ScanSummary[]>("RepoService.ScanSummaries", () => []),
+  /**
+   * SelfUpdate 看看能不能自己更新，以及有没有新版本。
+   *
+   * 它只读更新源，不改动任何东西。
+   */
+  selfUpdate: bind<[], SelfUpdateInfo>("RepoService.SelfUpdate", () => []),
   /** SetLanguage sets the language of the interface. */
   setLanguage: bind<[string], void>("RepoService.SetLanguage", (lang: string) => [lang]),
   /** SetMaxDepth changes how deep the scanner looks. */
@@ -755,4 +791,6 @@ export const events = {
   reclaimProgress: event<ReclaimProgress>("reclaimProgress"),
   /** ScanProgressEvent is sent while a scan runs. */
   scanProgress: event<ScanProgress>("scanProgress"),
+  /** SelfUpdateProgressEvent 在自更新下载时发出。 */
+  selfUpdateProgress: event<SelfUpdateProgress>("selfUpdateProgress"),
 } as const;

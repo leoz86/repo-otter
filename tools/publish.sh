@@ -199,6 +199,28 @@ if [ -z "$artifacts" ]; then
   exit 1
 fi
 
+# 自更新的文件：各平台的 update-<platform>.json 清单，清单里指名的签名
+# 归档，以及增量更新用的 .delta。装了旧版的 app 从 GitHub Release 取这些
+# 文件来更新自己，所以它们跟着 Release 走（清单里的地址就指向那里）。
+#
+# 只有构建时带了私钥（MYGO_UPDATER_PRIVATE_KEY）才会有这些文件。
+update_files=""
+for file in \
+  "$ROOT"/build/*/update-*.json \
+  "$ROOT"/build/*/repo-otter-"$VERSION"-*.tar.gz \
+  "$ROOT"/build/*/*.delta
+do
+  [ -f "$file" ] || continue
+  update_files="$update_files $file"
+done
+update_files="${update_files# }"
+
+# 这些文件的名字，撤下旧产物时要放过它们。
+update_names=""
+for file in $update_files; do
+  update_names="$update_names $(basename "$file")"
+done
+
 # The checksums of the files: a download can be checked with them. The file
 # is named SHA256SUMS from the start, for the name is what the release
 # shows.
@@ -419,15 +441,23 @@ if [ "$DO_GITHUB" = 1 ]; then
   GH_CONFIG_DIR="${GH_CONFIG_DIR:-$HOME/.config/gh}"
   export GH_CONFIG_DIR
 
-  # The GitHub release carries the notes, the record of the versions and
-  # the checksums. The installers stay on R2, unless they are asked for
-  # here as well (GH_RELEASE_ASSETS=all).
-  assets=""
+  # The GitHub release carries the notes, the record of the versions, the
+  # checksums and the files of the update: the manifests of the platforms
+  # and the signed archives they name. An installed app updates itself
+  # from here. The installers stay on R2, unless they are asked for here
+  # as well (GH_RELEASE_ASSETS=all).
+  assets="$update_files"
   if [ "${GH_RELEASE_ASSETS:-checksums}" = "all" ]; then
-    assets="$artifacts"
+    assets="$artifacts $assets"
   fi
   [ -f "$RECORD" ] && assets="$assets $RECORD"
   [ -n "$SUMS" ] && assets="$assets $SUMS"
+
+  if [ -n "$update_files" ]; then
+    echo "   自更新文件：$(echo "$update_files" | wc -w | tr -d ' ') 个"
+  else
+    echo "   没有自更新文件：这一版不能自己更新（构建时缺 MYGO_UPDATER_PRIVATE_KEY？）" >&2
+  fi
 
   if gh release view "v$VERSION" --repo "$GH_REPO" >/dev/null 2>&1; then
     echo "   已有这个 Release，重新上传产物"
@@ -440,9 +470,13 @@ if [ "$DO_GITHUB" = 1 ]; then
   fi
 
   # The installers that an earlier release still carries are taken off.
-  # They are on R2 now, and GitHub would keep them forever.
+  # They are on R2 now, and GitHub would keep them forever. The files of
+  # the update stay: the app fetches them from here.
   if [ "${GH_RELEASE_ASSETS:-checksums}" != "all" ]; then
     for asset in $(gh release view "v$VERSION" --repo "$GH_REPO" --json assets --jq '.assets[].name' 2>/dev/null); do
+      case " $update_names " in
+        *" $asset "*) continue ;;
+      esac
       case "$asset" in
         repo-otter-*.dmg | repo-otter-setup-*.exe | repo-otter-*.tar.gz | repo-otter_*.deb | repo-otter-*.rpm)
           echo "   从 GitHub 上撤下 ${asset}（R2 上有）"

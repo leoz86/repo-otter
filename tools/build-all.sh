@@ -19,6 +19,19 @@
 # build, so the numbers in the file names of the artifacts and the number
 # the app tells about itself are the same.
 #
+# Two secrets stay out of the repository, and both come from the
+# environment:
+#
+#   MACOS_SIGNING_IDENTITY  the identity that signs the macOS app, e.g.
+#                           "Developer ID Application: Jane Doe (TEAMID)".
+#                           The certificate names its holder, so it is not
+#                           written in mygo.config.ts. Without it the app is
+#                           signed ad hoc.
+#   MYGO_UPDATER_PRIVATE_KEY  the Ed25519 key that signs the updates, from
+#                           `mygo keygen`. The public key is in
+#                           mygo.config.ts; the private one never leaves the
+#                           machine that builds the releases.
+#
 # The Windows installer needs the NSIS compiler. The one of Homebrew does
 # not work on macOS 27 with arm64, so the compiler of a container is used
 # when Docker is there.
@@ -114,6 +127,21 @@ if command -v docker >/dev/null 2>&1; then
 fi
 
 echo "== 编译：$PLATFORMS"
+
+# The signing identity and the update key come from the environment, so
+# that neither the name on the certificate nor the key itself is in the
+# repository.
+if [ -n "$MACOS_SIGNING_IDENTITY" ]; then
+  set -- -sign "$MACOS_SIGNING_IDENTITY" "$@"
+else
+  echo "== 没有 MACOS_SIGNING_IDENTITY，macOS 版用 ad hoc 签名"
+fi
+if [ -n "$MYGO_UPDATER_PRIVATE_KEY" ]; then
+  echo "== 自更新私钥已就绪，这一版带 update-<platform>.json 清单"
+else
+  echo "== 没有 MYGO_UPDATER_PRIVATE_KEY，这一版不带自更新清单"
+fi
+
 bunx mygo build -platform "$PLATFORMS" "$@"
 
 # The tag of the version, when the build is one that is worth keeping.
