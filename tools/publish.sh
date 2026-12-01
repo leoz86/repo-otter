@@ -37,6 +37,12 @@ NOTES_FILE=""
 R2_BUCKET="${R2_BUCKET:-repootter-releases}"
 R2_PUBLIC_URL="${R2_PUBLIC_URL:-https://releases.repootter.dev}"
 R2_FILES_BUCKET="${R2_FILES_BUCKET:-repootter-files}"
+# The files that are replaced on every release (the record of the versions,
+# the manifests of the update and the archives they name) are cached by
+# Cloudflare for hours under the same name. The app would then read an
+# older manifest, and download an archive that does not match its
+# signature. They are cached for a short time only.
+UPDATE_CACHE="${UPDATE_CACHE:-max-age=300}"
 
 # The wrangler command: the one installed in this repository, so that
 # every call does not ask the npm registry for the latest version first.
@@ -149,20 +155,30 @@ while_uploading() {
 
 # put_remote uploads one file to a bucket, and says how big it is and how
 # long it took, so that the progress is visible file by file.
+#
+# The sixth argument is the Cache-Control header. Cloudflare caches an
+# object under its name for hours, so a file that is replaced under the
+# same name (a new build of the same version) would still be served from
+# the cache for a while. The files of the update are replaced on every
+# release, so they are cached for a short time only.
 put_remote() {
   bucket=$1
   key=$2
   file=$3
   type=$4
   label=$5
+  cache=$6
   printf '   %s %s（%s）\n' "$label" "$key" "$(size_of "$file")"
+  cache_arg=""
+  [ -n "$cache" ] && cache_arg="--cache-control $cache"
   if [ -n "$DRY_RUN" ]; then
-    echo "     (dry-run) $WRANGLER r2 object put $bucket/$key --remote --file $file --content-type $type"
+    echo "     (dry-run) $WRANGLER r2 object put $bucket/$key --remote --file $file --content-type $type $cache_arg"
     return 0
   fi
   log=$(mktemp)
   since=$(date +%s)
-  $WRANGLER r2 object put "$bucket/$key" --remote --file "$file" --content-type "$type" >"$log" 2>&1 &
+  # shellcheck disable=SC2086
+  $WRANGLER r2 object put "$bucket/$key" --remote --file "$file" --content-type "$type" $cache_arg >"$log" 2>&1 &
   if while_uploading $! "$since" "$log"; then
     took=$(( $(date +%s) - since ))
     [ "$took" -lt 1 ] && took=1
@@ -419,7 +435,7 @@ if [ "$DO_R2" = 1 ]; then
   # The record of the versions goes to the bucket of the files, so that the
   # website and the app can read it.
   if [ -f "$RECORD" ]; then
-    put_remote "$R2_FILES_BUCKET" "versions.json" "$RECORD" "application/json" "[--]"
+    put_remote "$R2_FILES_BUCKET" "versions.json" "$RECORD" "application/json" "[--]" "$UPDATE_CACHE"
   fi
 
   # The files of the update go there as well: the app takes the manifest
@@ -432,7 +448,7 @@ if [ "$DO_R2" = 1 ]; then
       type=$(content_type "$name")
       uploaded=0
       for try in 1 2; do
-        if put_remote "$R2_FILES_BUCKET" "$name" "$file" "$type" "[--]"; then
+        if put_remote "$R2_FILES_BUCKET" "$name" "$file" "$type" "[--]" "$UPDATE_CACHE"; then
           uploaded=1
           break
         fi

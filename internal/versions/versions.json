@@ -1,6 +1,22 @@
 {
-  "latest": "0.1.4-beta",
+  "latest": "0.1.5-beta",
   "releases": [
+    {
+      "version": "0.1.5-beta",
+      "date": "2026-12-01",
+      "notes": {
+        "zh-CN": [
+          "macOS 版现在由 Apple 公证（notarized），用户双击即可打开，不再出现「Apple 无法验证」。",
+          "macOS 版改用 Developer ID 证书签名并启用了 hardened runtime。",
+          "自更新的文件改放在 static.repootter.dev，并缩短了缓存时间，避免应用读到上一版的清单。"
+        ],
+        "en-US": [
+          "The macOS app is now notarized by Apple, so it opens on a double click and no longer says that Apple cannot verify it.",
+          "The macOS app is signed with a Developer ID certificate and uses the hardened runtime.",
+          "The files of the update now live on static.repootter.dev, with a shorter cache time, so that an app does not read the manifest of an older release."
+        ]
+      }
+    },
     {
       "version": "0.1.4-beta",
       "date": "2026-12-01",
