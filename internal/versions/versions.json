@@ -1,6 +1,24 @@
 {
-  "latest": "0.1.3-beta",
+  "latest": "0.1.4-beta",
   "releases": [
+    {
+      "version": "0.1.4-beta",
+      "date": "2026-12-01",
+      "notes": {
+        "zh-CN": [
+          "应用可以自己更新了：「关于」页里查有没有新版本，直接下载安装，然后应用自己重启。",
+          "装在用户能写的地方（macOS 的 ~/Applications、Linux 的 ~/.local、Windows 的用户目录）就能自己更新；装在 /Applications 或用 .deb/.rpm 装的，仍由系统或包管理器更新。",
+          "更新包用 Ed25519 签名：不是本应用密钥签过的，一律不装。",
+          "mac 打包的签名身份改由环境变量传入，公开的配置文件里不再有持有人的姓名。"
+        ],
+        "en-US": [
+          "The app can update itself now: the About page checks for a newer version, downloads and installs it, and restarts.",
+          "It can do that where it is installed in a place the user may write (~/Applications on macOS, ~/.local on Linux, the user folder on Windows). An app in /Applications or one installed from a .deb or .rpm is updated by the system or the package manager.",
+          "Update packages are signed with Ed25519: one that is not signed with the app's own key is never installed.",
+          "The signing identity of the macOS build now comes from the environment, so the public configuration file no longer names its holder."
+        ]
+      }
+    },
     {
       "version": "0.1.3-beta",
       "date": "2026-12-01",
