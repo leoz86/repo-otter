@@ -16,6 +16,14 @@ export default defineConfig({
   // mac 打包用的签名身份不写在这里：证书里有持有人的姓名，而配置文件是
   // 公开的。构建时用 MACOS_SIGNING_IDENTITY 环境变量传给 tools/build-all.sh，
   // 由它转成 mygo build 的 -sign。没给就用默认的 ad hoc（`-`）。
+  // 公证（notarize）：Apple 要求的分发步骤，没有它用户双击会看到「Apple
+  // 无法验证」。凭据由 `xcrun notarytool store-credentials notarytool` 存在
+  // 钥匙串里，profile 名 notarytool。
+  macos: {
+    notarize: {
+      keychainProfile: "notarytool",
+    },
+  },
   // 自更新：mygo keygen 生成的 Ed25519 密钥对。只有用私钥签过的版本才会被安装，
   // 公钥写在这里，私钥不进仓库（构建时用 MYGO_UPDATER_PRIVATE_KEY 传入）。
   //
