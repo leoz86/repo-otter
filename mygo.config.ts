@@ -18,11 +18,13 @@ export default defineConfig({
   // 由它转成 mygo build 的 -sign。没给就用默认的 ad hoc（`-`）。
   // 自更新：mygo keygen 生成的 Ed25519 密钥对。只有用私钥签过的版本才会被安装，
   // 公钥写在这里，私钥不进仓库（构建时用 MYGO_UPDATER_PRIVATE_KEY 传入）。
-  // update-<platform>.json 清单与签名归档由 tools/publish.sh 传到 GitHub Release。
+  //
+  // 清单与签名归档放在 static.repootter.dev（repootter-files 桶）：那个域名
+  // 配了 CORS，WebView 里的 fetch 才拿得到；GitHub Release 的资产不带
+  // CORS 头，浏览器会拦掉。tools/publish.sh 把这些文件传上去。
   updates: {
     publicKey: "yVD2+s7CbeGeAWUusr7Pzj2j/Ht+DBfM7uGgzwEtZ6c=",
-    github: "leoz86/repo-otter",
-    tagPrefix: "v",
+    url: "https://static.repootter.dev",
     deltas: 3,
   },
   // Phones: `mygo dev -platform ios` and `-platform android` run the app on a
