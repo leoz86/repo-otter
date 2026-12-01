@@ -49,7 +49,7 @@ tools/publish.sh --version 0.2.0 --dry-run        # 只说要做什么
 
 1. 把 `build/` 里**这一版**的安装包传上去：`repo-otter-releases` 桶（官网的 `releases.repootter.dev` 就是它）。旧版本残留的文件不会被传。
 2. 把版本记录 `internal/versions/versions.json` 传上去：`repootter-files` 桶（`static.repootter.dev/versions.json`）。官网的「版本记录」区块和 app 的「检查更新」读的都是这一个文件。安装包的校验和 `SHA256SUMS` 也放在安装包那个桶里。
-3. 在 GitHub 上建（或更新）`v<版本号>` 这个 Release，挂上版本记录与校验和。
+3. 在 GitHub 上建（或更新）`v<版本号>` 这个 Release，挂上版本记录、校验和，以及自更新的文件（各平台的 `update-<platform>.json` 清单与它们指名的签名归档）。装了旧版的 app 从这里取更新。
 
 安装包**只传 R2 一遍**，不从 GitHub 再传一遍：每一版近百兆，走两遍就是白等一次上传。想让 GitHub 上也有安装包，把 `GH_RELEASE_ASSETS` 设成 `all`：
 
@@ -68,6 +68,29 @@ GH_RELEASE_ASSETS=all tools/publish.sh --version 0.2.0
 | `R2_FILES_BUCKET` | `repootter-files` | 版本记录去的桶 |
 | `GH_REPO` | 取自 git remote | GitHub 仓库 |
 | `WRANGLER` | `node_modules/.bin/wrangler` | wrangler 命令；没装时用 `npx --yes wrangler@4.169.0` |
+
+## 自更新
+
+应用可以自己更新：它在「关于」页查有没有新版本，下载后装上并重启。装的版本用 Ed25519 签名，只有签名对的才装得上。
+
+两个密钥都不在仓库里，由环境变量传入：
+
+| 变量 | 说明 |
+|---|---|
+| `MACOS_SIGNING_IDENTITY` | macOS 打包用的签名身份，如 `Developer ID Application: Jane Doe (TEAMID)`。证书上有持有人的姓名，所以不写进配置文件。没给就用默认的 ad hoc 签名。 |
+| `MYGO_UPDATER_PRIVATE_KEY` | 自更新清单的签名私钥，由 `mygo keygen` 生成。公钥写在 `mygo.config.ts` 的 `updates` 段里。 |
+
+生成密钥对：
+
+```sh
+mygo keygen          # 写到 ~/Library/Application Support/mygo/update-keys
+```
+
+私钥丢了，装好的应用就再也更新不了：它只认自己公钥签过的版本。所以私钥要另外备份一份。
+
+构建时带上私钥，`build/` 里才会有各平台的 `update-<platform>.json` 清单与签名归档；`tools/publish.sh` 把它们传到 GitHub Release，那才是应用取更新的地方。
+
+应用能不能自己更新，还看它装在哪儿：装在用户能写的地方（macOS 的 `~/Applications`、Linux 的 `~/.local`、Windows 的用户目录）才能自己更新。装在 `/Applications` 或用包管理器装的（`.deb`、`.rpm`），由系统或包管理器更新，应用里只显示「去下载」。
 | `GH_RELEASE_ASSETS` | `checksums` | GitHub Release 带什么：`checksums` 或 `all` |
 
 wrangler 是这个仓库的 devDependency，版本是固定的（`package.json` 里的 `wrangler`）。用 `npx --yes wrangler@latest` 的话，每一次调用都要先去 npm registry 问一遍「最新版是多少」，十几秒就这么没了。

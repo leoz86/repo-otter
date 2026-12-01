@@ -17,3 +17,7 @@ mygo_windows_*.syso
 
 # The copies of the settings of the app that are kept aside.
 /backups/
+
+# The keys that sign the updates. They never go into the repository.
+mygo-update.key
+mygo-update.pub
