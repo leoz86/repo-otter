@@ -52,7 +52,7 @@ UPDATE_CACHE="${UPDATE_CACHE:-max-age=300}"
 # The wrangler command: the one installed in this repository, so that
 # every call does not ask the npm registry for the latest version first.
 # WRANGLER can still point somewhere else.
-WRANGLER_VERSION="4.169.0"
+WRANGLER_VERSION="4.171.0"
 if [ -z "$WRANGLER" ]; then
   if [ -x "$ROOT/node_modules/.bin/wrangler" ]; then
     WRANGLER="$ROOT/node_modules/.bin/wrangler"

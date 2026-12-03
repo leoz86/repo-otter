@@ -67,7 +67,7 @@ GH_RELEASE_ASSETS=all tools/publish.sh --version 0.2.0
 | `R2_PUBLIC_URL` | `https://releases.repootter.dev` | 下载地址 |
 | `R2_FILES_BUCKET` | `repootter-files` | 版本记录去的桶 |
 | `GH_REPO` | 取自 git remote | GitHub 仓库 |
-| `WRANGLER` | `node_modules/.bin/wrangler` | wrangler 命令；没装时用 `npx --yes wrangler@4.169.0` |
+| `WRANGLER` | `node_modules/.bin/wrangler` | wrangler 命令；没装时用 `npx --yes wrangler@4.171.0` |
 
 ## 自更新
 

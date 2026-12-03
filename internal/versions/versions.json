@@ -1,6 +1,18 @@
 {
-  "latest": "0.1.5-beta",
+  "latest": "0.1.6-beta",
   "releases": [
+    {
+      "version": "0.1.6-beta",
+      "date": "2026-12-04",
+      "notes": {
+        "zh-CN": [
+          "修复了一些小问题。"
+        ],
+        "en-US": [
+          "Fixed a few minor issues."
+        ]
+      }
+    },
     {
       "version": "0.1.5-beta",
       "date": "2026-12-01",
