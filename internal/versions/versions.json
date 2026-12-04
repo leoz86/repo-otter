@@ -1,6 +1,22 @@
 {
-  "latest": "0.1.6-beta",
+  "latest": "0.1.7-beta",
   "releases": [
+    {
+      "version": "0.1.7-beta",
+      "date": "2026-12-04",
+      "notes": {
+        "zh-CN": [
+          "重构左侧筛选栏布局：扫描目录改为紧凑单行展示，完整路径与扫描时间收进悬停提示，避免目录过多时挤占「标签」与「技术生态」的显示空间。",
+          "优化左侧栏操作与宽度利用：悬停操作按钮改为右侧渐变叠层不再占据常态宽度，「添加目录 / 新建标签 / 自动标签规则」移至分组标题栏。",
+          "左侧「扫描目录」「标签」「技术生态」支持折叠并记住状态，同时为长列表增加独立滚动上限，确保各筛选项在首屏完整可见。"
+        ],
+        "en-US": [
+          "Redesigned the left sidebar for high folder counts: scan folders now use a compact single-line layout with full paths and scan times shown in hover tooltips, preventing tags and stacks from being pushed off-screen.",
+          "Reclaimed horizontal sidebar space by overlaying hover action buttons on the right edge, and moved Add Folder, New Tag, and Automatic Label Rules into section headers.",
+          "Added persistent collapsible sections for Scan Folders, Tags, and Stacks with bounded independent scrolling so every filter group stays visible at a glance."
+        ]
+      }
+    },
     {
       "version": "0.1.6-beta",
       "date": "2026-12-04",
