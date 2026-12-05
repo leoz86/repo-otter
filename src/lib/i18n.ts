@@ -241,6 +241,8 @@ export const zh = {
   aboutGitignore: "特殊目录分类表的取材",
   aboutSimpleIcons: "编辑器图标的取材",
   aboutVscodeIcon: "VS Code 图标的取材",
+  aboutRubik: "品牌英文字标字体",
+  aboutResourceHanRounded: "品牌中文字标字体（资源圆体）",
 
   // 可回收空间
   viewReclaim: "可回收空间",
@@ -685,6 +687,8 @@ export const zhTW: Record<MessageKey, string> = {
   "aboutGitignore": "特殊目錄分類表的取材",
   "aboutSimpleIcons": "編輯器圖示的取材",
   "aboutVscodeIcon": "VS Code 圖示的取材",
+  "aboutRubik": "品牌英文字標字體",
+  "aboutResourceHanRounded": "品牌中文字標字體（資源圓體）",
 
   "viewReclaim": "可回收空間",
   "spaceUsage": "佔用分布",
@@ -1130,6 +1134,8 @@ export const en: Record<MessageKey, string> = {
   aboutGitignore: "where the list of special directories comes from",
   aboutSimpleIcons: "where the editor logos come from",
   aboutVscodeIcon: "where the VS Code logo comes from",
+  aboutRubik: "English brand wordmark typeface",
+  aboutResourceHanRounded: "Chinese brand wordmark typeface",
 
   viewReclaim: "Reclaimable Space",
   spaceUsage: "Usage",
@@ -1560,6 +1566,8 @@ export const ja: Record<MessageKey, string> = {
   "aboutGitignore": "特別なディレクトリ一覧の出典",
   "aboutSimpleIcons": "エディタのロゴの出典",
   "aboutVscodeIcon": "VS Code のロゴの出典",
+  "aboutRubik": "英語ブランドロゴの書体",
+  "aboutResourceHanRounded": "中国語ブランドロゴの書体",
 
   "viewReclaim": "回収できるスペース",
   "spaceUsage": "使用量の分布",

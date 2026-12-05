@@ -1,5 +1,35 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: "Rubik Brand";
+  src: url("./assets/fonts/rubik-brand.woff2") format("woff2");
+  font-weight: 300 900;
+  font-style: normal;
+  font-display: block;
+}
+
+@font-face {
+  font-family: "Resource Han Rounded Brand";
+  src: url("./assets/fonts/rhr-brand-medium.woff2") format("woff2");
+  font-weight: 400 500;
+  font-style: normal;
+  font-display: block;
+}
+
+@font-face {
+  font-family: "Resource Han Rounded Brand";
+  src: url("./assets/fonts/rhr-brand-bold.woff2") format("woff2");
+  font-weight: 600 900;
+  font-style: normal;
+  font-display: block;
+}
+
+.font-brand {
+  font-family: "Rubik Brand", "Resource Han Rounded Brand", -apple-system, BlinkMacSystemFont,
+    "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  letter-spacing: -0.02em;
+}
+
 @theme {
   /* 每个颜色都写成 light-dark()，主题由 color-scheme 决定：
      跟随系统时用系统的明暗，手动切换时由 data-theme 决定。 */

@@ -33,6 +33,7 @@ import { errorMessage } from "../../lib/format";
 import { notesBy } from "../../lib/versions";
 import type { MessageKey } from "../../lib/i18n";
 import { cx } from "../../components/ui";
+import logoLockupCobalt from "../../assets/brand/logo-lockup-cobalt.webp";
 
 /** One open source project the app is made of. */
 interface Library {
@@ -138,6 +139,18 @@ const GROUPS: { title: MessageKey; items: Library[] }[] = [
         repo: "github.com/microsoft/vscode",
         license: "MIT",
         desc: "aboutVscodeIcon",
+      },
+      {
+        name: "Rubik",
+        repo: "github.com/googlefonts/rubik",
+        license: "OFL-1.1",
+        desc: "aboutRubik",
+      },
+      {
+        name: "Resource Han Rounded",
+        repo: "github.com/CyanoHao/Resource-Han-Rounded",
+        license: "OFL-1.1",
+        desc: "aboutResourceHanRounded",
       },
     ],
   },
@@ -331,23 +344,27 @@ export function AboutView({ version, onConfigImported }: Props) {
   return (
     <div className="min-w-0 flex-1 overflow-y-auto">
       <div className="mx-auto max-w-6xl space-y-10 px-8 py-8">
-        <header className="flex items-center gap-6">
-          <img src="/icon.png" alt="" className="h-20 w-20 shrink-0 rounded-2xl" />
+        <header className="space-y-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <img
+              src={logoLockupCobalt}
+              alt={`${t("aboutProductName")}${t("aboutProductNameAlt") ? ` ${t("aboutProductNameAlt")}` : ""}`}
+              className="h-14 w-auto shrink-0 select-none drop-shadow-sm"
+            />
+            <h1 className="sr-only">
+              {t("aboutProductName")}
+              {t("aboutProductNameAlt") ? ` ${t("aboutProductNameAlt")}` : ""}
+            </h1>
+            <span className="rounded-md border border-line bg-panel px-2 py-0.5 font-mono text-[11px] tabular-nums text-muted">
+              {t("aboutVersion", { version: version || "0.1.0" })}
+            </span>
+          </div>
           <div className="min-w-0">
-            <div className="flex items-baseline gap-3">
-              <h1 className="text-[22px] font-semibold text-ink">{t("aboutProductName")}</h1>
-              {t("aboutProductNameAlt") && (
-                <span className="text-[13px] text-faint">{t("aboutProductNameAlt")}</span>
-              )}
-              <span className="rounded-md border border-line px-1.5 py-0.5 text-[11px] tabular-nums text-faint">
-                {t("aboutVersion", { version: version || "0.1.0" })}
-              </span>
-            </div>
-            <p className="mt-2 max-w-3xl text-[13px] leading-6 text-ink">{t("aboutTagline")}</p>
+            <p className="max-w-3xl text-[13px] leading-6 text-ink">{t("aboutTagline")}</p>
             <p className="mt-1 max-w-3xl text-[12px] leading-6 text-muted">
               {t("aboutOffline")}
             </p>
-            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+            <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1">
               <button
                 onClick={() => void RepoService.openExternal(REPO)}
                 title={REPO}
@@ -571,12 +588,19 @@ export function AboutView({ version, onConfigImported }: Props) {
           </div>
         </section>
 
-        <section className="border-t border-line pt-6">
-          <h2 className="pb-2 text-[10px] font-semibold tracking-wider text-faint uppercase">
-            {t("aboutLicense")}
-          </h2>
-          <p className="text-[12px] leading-6 text-muted">{t("aboutLicenseText")}</p>
-          <p className={cx("mt-1 text-[11px] text-faint")}>{t("aboutNotice")}</p>
+        <section className="flex flex-wrap items-center justify-between gap-4 border-t border-line pt-6">
+          <div>
+            <h2 className="pb-2 text-[10px] font-semibold tracking-wider text-faint uppercase">
+              {t("aboutLicense")}
+            </h2>
+            <p className="text-[12px] leading-6 text-muted">{t("aboutLicenseText")}</p>
+            <p className={cx("mt-1 text-[11px] text-faint")}>{t("aboutNotice")}</p>
+          </div>
+          <img
+            src={logoLockupCobalt}
+            alt="RepoOtter 獭库"
+            className="h-9 w-auto shrink-0 select-none opacity-95"
+          />
         </section>
       </div>
     </div>

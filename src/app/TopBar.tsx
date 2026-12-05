@@ -61,7 +61,7 @@ export function TopBar({
         <img src="/icon.png" alt="" className="h-6 w-6 shrink-0 rounded-[6px]" />
         <div className="leading-tight">
           {/* The name of the app is the same in every language. */}
-          <div className="text-[13px] font-semibold">RepoOtter</div>
+          <div className="font-brand text-[14px] font-bold">RepoOtter</div>
           <div className="text-[10px] text-faint">
             {t("projectCount", { count: projectCount })} ·{" "}
             {t("totalSize", { size: formatBytes(totalSize) })}

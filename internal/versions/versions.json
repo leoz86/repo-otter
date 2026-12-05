@@ -1,6 +1,20 @@
 {
-  "latest": "0.2.0-beta",
+  "latest": "0.2.1-beta",
   "releases": [
+    {
+      "version": "0.2.1-beta",
+      "date": "2026-12-05",
+      "notes": {
+        "zh-CN": [
+          "统一产品品牌字体：引入开源字体 Rubik（英文）与资源圆体 Resource Han Rounded（中文）并做极小子集离线内嵌，让 RepoOtter 与「獭库」字标与水獭圆角图标气质保持一致。",
+          "升级「关于」页与底栏视觉：展示圆角矩形包裹的整体中英文品牌 Logo 组合，并在开源致谢中补充字体许可信息（SIL OFL 1.1）。"
+        ],
+        "en-US": [
+          "Unified brand typography: embedded ultra-lightweight offline subsets of Rubik and Resource Han Rounded (SIL OFL 1.1) for the RepoOtter / 獭库 wordmark to match the rounded-geometric otter icon.",
+          "Updated the About page header and footer with the new rounded-rectangle brand logo lockup and added open-source font attributions."
+        ]
+      }
+    },
     {
       "version": "0.2.0-beta",
       "date": "2026-12-05",
