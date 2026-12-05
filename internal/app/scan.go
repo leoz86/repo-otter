@@ -141,6 +141,7 @@ func (s *RepoService) scanProjects(ctx context.Context, opts model.ScanOptions, 
 	var visitedAll, foundAll, doneAll int
 	var diff model.ScanDiff
 	var goMemo sync.Map
+	emitted := make(map[string]bool)
 
 	for _, root := range roots {
 		if ctx.Err() != nil {
@@ -189,9 +190,21 @@ func (s *RepoService) scanProjects(ctx context.Context, opts model.ScanOptions, 
 		// Forget stale entries under this root before recording fresh ones.
 		s.forget(rootPath)
 
+		// Deduplicate across overlapping/nested roots so the frontend stream
+		// never receives the same project directory twice in one scan.
+		realRoot := resolveRealRoot(rootPath)
+		emitUnique := func(p model.Project) error {
+			key := canonicalProjectKey(rootPath, realRoot, p.Path)
+			if emitted[key] {
+				return nil
+			}
+			emitted[key] = true
+			return emit(p)
+		}
+
 		// Measure them concurrently and stream each project as soon as ready.
 		measured, err := s.measureDirs(ctx, id, dirs, rootPath, rootName, opts, prevByPath, &goMemo, start,
-			&counters{visited: visitedAll, found: foundAll, done: doneAll}, emit)
+			&counters{visited: visitedAll, found: foundAll, done: doneAll}, emitUnique)
 		if err != nil {
 			return err
 		}

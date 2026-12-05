@@ -9,6 +9,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
@@ -18,6 +19,52 @@ import (
 
 	"github.com/qiawen/repo-otter/internal/model"
 )
+
+// sameDir reports whether two paths refer to the same directory (handling
+// uncleaned paths, symlinks, and case-insensitive filesystems).
+func sameDir(a, b string) bool {
+	ca, cb := filepath.Clean(a), filepath.Clean(b)
+	if ca == cb {
+		return true
+	}
+	if runtime.GOOS == "windows" && strings.EqualFold(ca, cb) {
+		return true
+	}
+	ia, errA := os.Stat(ca)
+	ib, errB := os.Stat(cb)
+	if errA == nil && errB == nil {
+		return os.SameFile(ia, ib)
+	}
+	return false
+}
+
+// projectPathKey returns a normalized deduplication key for a project path.
+func projectPathKey(p string) string {
+	clean := filepath.Clean(p)
+	if runtime.GOOS == "windows" {
+		return strings.ToLower(clean)
+	}
+	return clean
+}
+
+// dedupeProjects removes duplicate project entries with the same normalized
+// path, keeping the first occurrence.
+func dedupeProjects(projects []model.Project) []model.Project {
+	if len(projects) <= 1 {
+		return projects
+	}
+	seen := make(map[string]bool, len(projects))
+	out := make([]model.Project, 0, len(projects))
+	for _, p := range projects {
+		key := projectPathKey(p.Path)
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		out = append(out, p)
+	}
+	return out
+}
 
 // storeFile is what the app keeps between runs.
 type storeFile struct {
@@ -142,6 +189,30 @@ func NewStoreAt(dir string) (*Store, error) {
 		s.state.Excludes = map[string][]string{}
 	}
 
+	// Self-heal any duplicate roots or duplicate cached projects from older state files.
+	if len(s.state.Roots) > 1 {
+		deduped := make([]string, 0, len(s.state.Roots))
+		for _, r := range s.state.Roots {
+			clean := filepath.Clean(r)
+			dup := false
+			for _, existing := range deduped {
+				if sameDir(existing, clean) {
+					dup = true
+					break
+				}
+			}
+			if !dup {
+				deduped = append(deduped, clean)
+			}
+		}
+		s.state.Roots = deduped
+	}
+	for k, cache := range s.state.Scans {
+		cache.Path = filepath.Clean(cache.Path)
+		cache.Projects = dedupeProjects(cache.Projects)
+		s.state.Scans[k] = cache
+	}
+
 	return s, nil
 }
 
@@ -222,10 +293,11 @@ func (s *Store) AddRoot(path string) (model.Root, error) {
 	if err != nil {
 		return model.Root{}, err
 	}
+	abs = filepath.Clean(abs)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, p := range s.state.Roots {
-		if p == abs {
+		if sameDir(p, abs) {
 			return model.Root{Path: p, Name: filepath.Base(p)}, nil
 		}
 	}
@@ -240,11 +312,12 @@ func (s *Store) RemoveRoot(path string) error {
 	if err != nil {
 		return err
 	}
+	abs = filepath.Clean(abs)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	kept := s.state.Roots[:0]
 	for _, p := range s.state.Roots {
-		if p != abs {
+		if !sameDir(p, abs) {
 			kept = append(kept, p)
 		}
 	}
@@ -275,8 +348,16 @@ func (s *Store) RemoveRoot(path string) error {
 			delete(s.state.Opened, project)
 		}
 	}
-	delete(s.state.Scans, abs)
-	delete(s.state.Excludes, abs)
+	for k := range s.state.Scans {
+		if sameDir(k, abs) {
+			delete(s.state.Scans, k)
+		}
+	}
+	for k := range s.state.Excludes {
+		if sameDir(k, abs) {
+			delete(s.state.Excludes, k)
+		}
+	}
 	return s.save()
 }
 
@@ -294,6 +375,8 @@ func (s *Store) SaveScan(cache model.ScanCache) error {
 		s.state.Theme = model.ThemeSystem
 	}
 
+	cache.Path = filepath.Clean(cache.Path)
+	cache.Projects = dedupeProjects(cache.Projects)
 	s.state.Scans[cache.Path] = cache
 	return s.save()
 }
@@ -681,15 +764,16 @@ func (s *Store) DeleteCustomOpener(id string) error {
 	return s.save()
 }
 
-// UpdateCachedProject updates a single project entry inside its owning cached
-// scan without requiring a full directory rescan.
+// UpdateCachedProject updates a single project entry inside all owning cached
+// scans without requiring a full directory rescan.
 func (s *Store) UpdateCachedProject(project model.Project) error {
-	clean := filepath.Clean(project.Path)
+	targetKey := projectPathKey(project.Path)
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	updated := false
 	for root, cache := range s.state.Scans {
 		for i, existing := range cache.Projects {
-			if filepath.Clean(existing.Path) == clean {
+			if projectPathKey(existing.Path) == targetKey {
 				kept := project
 				kept.Readme = ""
 				kept.ReadmeName = ""
@@ -699,9 +783,12 @@ func (s *Store) UpdateCachedProject(project model.Project) error {
 				kept.LastOpened = ""
 				cache.Projects[i] = kept
 				s.state.Scans[root] = cache
-				return s.save()
+				updated = true
 			}
 		}
+	}
+	if updated {
+		return s.save()
 	}
 	return nil
 }

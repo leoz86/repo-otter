@@ -1,6 +1,18 @@
 {
-  "latest": "0.2.2-beta",
+  "latest": "0.2.3-beta",
   "releases": [
+    {
+      "version": "0.2.3-beta",
+      "date": "2026-12-05",
+      "notes": {
+        "zh-CN": [
+          "修复扫描文件时的错误。"
+        ],
+        "en-US": [
+          "Fixed errors when scanning files."
+        ]
+      }
+    },
     {
       "version": "0.2.2-beta",
       "date": "2026-12-05",

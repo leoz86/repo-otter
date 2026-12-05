@@ -38,8 +38,8 @@ import { TagEditorModal } from "../features/tags/TagEditorModal";
 import { RemoveFolderModal } from "../features/scan/ConfirmModal";
 import { ExcludesModal } from "../features/scan/ExcludesModal";
 import { CommandPalette } from "../features/search/CommandPalette";
-import { underDir } from "../lib/paths";
-import { mergeScan } from "../lib/scan";
+import { normalizePathKey, underDir } from "../lib/paths";
+import { dedupeProjects, mergeScan } from "../lib/scan";
 import { matchesProjectQuery } from "../lib/search";
 import { I18nProvider, type Theme } from "../i18n";
 import { translate, type Lang, type MessageKey } from "../lib/i18n";
@@ -155,9 +155,9 @@ export default function App() {
     // itself while the scan runs.
     const found = new Map<string, Project>();
     for (const p of root ? existing.filter((p) => underDir(p.path, root)) : []) {
-      found.set(p.path, p);
+      found.set(normalizePathKey(p.path), p);
     }
-    setProjects([...others, ...found.values()]);
+    setProjects(dedupeProjects([...others, ...found.values()]));
     try {
       const channel = new Channel<Project>();
       const done = RepoService.scan({ ...options, root: root ?? "", force }, channel);
@@ -170,13 +170,14 @@ export default function App() {
           flushTimer = null;
           if (!dirty || scanSeq.current !== seq) return;
           dirty = false;
-          setProjects([...others, ...found.values()]);
+          setProjects(dedupeProjects([...others, ...found.values()]));
         }, 120);
       };
       try {
         for await (const project of channel) {
+          if (scanSeq.current !== seq) break;
           buffer.push(project);
-          found.set(project.path, project);
+          found.set(normalizePathKey(project.path), project);
           dirty = true;
           scheduleFlush();
         }
@@ -184,15 +185,18 @@ export default function App() {
         if (flushTimer !== null) clearTimeout(flushTimer);
       }
       await done;
-      const merged = mergeScan(existing, root, buffer);
+      if (scanSeq.current !== seq) return;
+      const uniqueScanned = dedupeProjects(buffer);
+      const merged = mergeScan(existing, root, uniqueScanned);
       setProjects(merged);
       // 扫完就展示第一个项目。
-      setSelected(buffer[0]?.path ?? merged[0]?.path ?? null);
-      setScanDone(t2("scanDone", { count: buffer.length }));
+      setSelected(uniqueScanned[0]?.path ?? merged[0]?.path ?? null);
+      setScanDone(t2("scanDone", { count: uniqueScanned.length }));
       const [changes, summaries] = await Promise.all([
         RepoService.lastDiff(),
         RepoService.scanSummaries(),
       ]);
+      if (scanSeq.current !== seq) return;
       setDiff(changes);
       setSummaries(summaries);
     } catch (e) {
@@ -234,7 +238,7 @@ export default function App() {
   // shown.
   const reloadProjects = useCallback(async () => {
     try {
-      setProjects(await RepoService.cachedProjects());
+      setProjects(dedupeProjects(await RepoService.cachedProjects()));
     } catch (e) {
       setError(message(e));
     }
@@ -253,7 +257,7 @@ export default function App() {
       setRoots(roots);
       setTags(tags);
       setRules(rules);
-      setProjects(cached);
+      setProjects(dedupeProjects(cached));
       setSummaries(summaries);
       setSettings(nextSettings);
     } catch (e) {
@@ -347,9 +351,10 @@ export default function App() {
         setTags(tags);
         setRules(rules);
         setOptions(options);
-        setProjects(cached);
+        const uniqueCached = dedupeProjects(cached);
+        setProjects(uniqueCached);
         setSummaries(summaries);
-        if (cached[0]) setSelected(cached[0].path);
+        if (uniqueCached[0]) setSelected(uniqueCached[0].path);
         setSidebarOpen(settings.sidebar);
         setSettings(settings);
         // Keep the language that is kept in the settings, whichever of the
@@ -386,11 +391,15 @@ export default function App() {
     setRemovingRoot(null);
     try {
       await RepoService.removeRoot(root.path);
-      setRoots(await RepoService.roots());
-      // 这个目录下的项目也不再属于这个应用了。
-      setProjects((current) =>
-        current.filter((p) => !underDir(p.path, root.path)),
-      );
+      const [nextRoots, cached, nextSummaries] = await Promise.all([
+        RepoService.roots(),
+        RepoService.cachedProjects(),
+        RepoService.scanSummaries(),
+      ]);
+      setRoots(nextRoots);
+      setProjects(dedupeProjects(cached));
+      setSummaries(nextSummaries);
+      if (scope === root.path) setScope(null);
     } catch (e) {
       setError(message(e));
     }
@@ -520,7 +529,7 @@ export default function App() {
     try {
       await RepoService.setTagBatch(picked, tag, on);
       const cached = await RepoService.cachedProjects();
-      setProjects(cached);
+      setProjects(dedupeProjects(cached));
     } catch (e) {
       setError(message(e));
     }
@@ -530,7 +539,7 @@ export default function App() {
     try {
       await RepoService.setPinnedBatch(picked, pinned);
       const cached = await RepoService.cachedProjects();
-      setProjects(cached);
+      setProjects(dedupeProjects(cached));
     } catch (e) {
       setError(message(e));
     }
@@ -550,9 +559,10 @@ export default function App() {
         RepoService.tagRules(),
         RepoService.cachedProjects(),
       ]);
+      const uniqueCached = dedupeProjects(cached);
       setRules(rules);
-      setProjects(cached);
-      setSelected((current) => current ?? cached[0]?.path ?? null);
+      setProjects(uniqueCached);
+      setSelected((current) => current ?? uniqueCached[0]?.path ?? null);
     } catch (e) {
       setError(message(e));
     }

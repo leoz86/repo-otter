@@ -52,6 +52,8 @@ func FindWithExcludes(root string, maxDepth int, includeHidden bool, excludes []
 	}
 
 	var found []string
+	seenFound := make(map[string]bool)
+	visitedDirs := make(map[string]bool)
 	visited := 0
 	lastReport := time.Now()
 	report := func() {
@@ -67,14 +69,22 @@ func FindWithExcludes(root string, maxDepth int, includeHidden bool, excludes []
 
 	var walk func(dir string, depth int)
 	walk = func(dir string, depth int) {
+		cleanDir := filepath.Clean(dir)
+		if visitedDirs[cleanDir] {
+			return
+		}
+		visitedDirs[cleanDir] = true
 		visited++
 		report()
-		entries, err := readDirUnsorted(dir)
+		entries, err := readDirUnsorted(cleanDir)
 		if err != nil {
 			return
 		}
 		if hasProjectMarker(entries) {
-			found = append(found, dir)
+			if !seenFound[cleanDir] {
+				seenFound[cleanDir] = true
+				found = append(found, cleanDir)
+			}
 			return
 		}
 		if depth >= maxDepth {
@@ -91,7 +101,7 @@ func FindWithExcludes(root string, maxDepth int, includeHidden bool, excludes []
 			if !includeHidden && strings.HasPrefix(name, ".") {
 				continue
 			}
-			child := filepath.Join(dir, name)
+			child := filepath.Join(cleanDir, name)
 			if isExcluded(child, name) {
 				continue
 			}

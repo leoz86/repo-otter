@@ -10,8 +10,10 @@ import (
 	"errors"
 	"log"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/egoist/mygo"
 
@@ -19,6 +21,33 @@ import (
 	"github.com/qiawen/repo-otter/internal/project"
 	"github.com/qiawen/repo-otter/internal/store"
 )
+
+// resolveRealRoot resolves symlinks on a root directory once so per-project
+// deduplication stays O(1) without extra filesystem syscalls per project.
+func resolveRealRoot(rootPath string) string {
+	clean := filepath.Clean(rootPath)
+	if resolved, err := filepath.EvalSymlinks(clean); err == nil {
+		return filepath.Clean(resolved)
+	}
+	return clean
+}
+
+// canonicalProjectKey returns a normalized key for deduplicating projects
+// across overlapping, nested, symlinked, or differently-cased roots.
+func canonicalProjectKey(rootPath, realRoot, projPath string) string {
+	cleanProj := filepath.Clean(projPath)
+	if rootPath != "" && realRoot != "" {
+		cleanRoot := filepath.Clean(rootPath)
+		if rel, err := filepath.Rel(cleanRoot, cleanProj); err == nil &&
+			rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			cleanProj = filepath.Join(realRoot, rel)
+		}
+	}
+	if runtime.GOOS == "windows" {
+		return strings.ToLower(cleanProj)
+	}
+	return cleanProj
+}
 
 var (
 	errEmptyTagName       = errors.New("标签名不能为空")
@@ -250,11 +279,28 @@ func (s *RepoService) CachedProjects() []model.Project {
 }
 
 // allCachedProjects are the projects of the scans that were kept, without
-// the labels on them.
+// the labels on them, deduplicated across overlapping or nested roots.
 func (s *RepoService) allCachedProjects() []model.Project {
+	type entry struct {
+		index     int
+		scannedAt time.Time
+	}
 	var out []model.Project
+	seen := make(map[string]entry)
 	for _, cache := range s.store.CachedScans() {
-		out = append(out, cache.Projects...)
+		realRoot := resolveRealRoot(cache.Path)
+		for _, p := range cache.Projects {
+			key := canonicalProjectKey(cache.Path, realRoot, p.Path)
+			if prev, ok := seen[key]; ok {
+				if cache.ScannedAt.After(prev.scannedAt) {
+					out[prev.index] = p
+					seen[key] = entry{index: prev.index, scannedAt: cache.ScannedAt}
+				}
+				continue
+			}
+			seen[key] = entry{index: len(out), scannedAt: cache.ScannedAt}
+			out = append(out, p)
+		}
 	}
 	return out
 }

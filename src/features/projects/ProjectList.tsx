@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CheckSquare,
   GitBranch,
@@ -11,6 +11,7 @@ import {
 import type { Project, Tag } from "../../mygo";
 import { useI18n } from "../../i18n";
 import { formatBytes, formatDate, shortPath } from "../../lib/format";
+import { dedupeProjects } from "../../lib/scan";
 import { tagIcon } from "../../lib/icons";
 import type { Translate } from "../../lib/i18n";
 import { Chip, cx, SizeBar, StackChips } from "../../components/ui";
@@ -103,20 +104,23 @@ export function ProjectList({
   }, []);
 
 
+  // Guarantee unique project keys so React's virtualized list reconciliation
+  // can never orphan DOM nodes on duplicate keys.
+  const items = useMemo(() => dedupeProjects(projects), [projects]);
+
   const columns = Math.max(1, Math.floor((width - 32) / CARD_WIDTH));
-  const rows = Math.ceil(projects.length / columns);
-  const firstRow = Math.max(0, Math.floor(scrollTop / CARD_HEIGHT) - OVERSCAN);
+  const rows = Math.ceil(items.length / columns);
+  const firstRow = Math.min(rows, Math.max(0, Math.floor(scrollTop / CARD_HEIGHT) - OVERSCAN));
   const lastRow = Math.min(rows, Math.ceil((scrollTop + height) / CARD_HEIGHT) + OVERSCAN);
-  const firstRowIndex = mode === "cards" ? firstRow : 0;
   const start =
     mode === "cards"
       ? firstRow * columns
-      : Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - OVERSCAN);
+      : Math.min(items.length, Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - OVERSCAN));
   const visibleCount =
     mode === "cards"
       ? (lastRow - firstRow) * columns
-      : Math.min(projects.length - start, Math.ceil(height / ROW_HEIGHT) + OVERSCAN * 2);
-  const visible = projects.slice(start, start + Math.max(0, visibleCount));
+      : Math.min(items.length - start, Math.ceil(height / ROW_HEIGHT) + OVERSCAN * 2);
+  const visible = items.slice(start, start + Math.max(0, visibleCount));
 
   const TagIcons = ({ project }: { project: Project }) => {
     const tagOf = (name: string) => tags.find((tag) => tag.name === name);
@@ -227,7 +231,7 @@ export function ProjectList({
         onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
         className="min-h-0 flex-1 overflow-y-auto"
       >
-        {projects.length === 0 ? (
+        {items.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
             {empty ? (
               <>
@@ -278,7 +282,7 @@ export function ProjectList({
             </div>
           </div>
         ) : (
-          <div style={{ height: projects.length * ROW_HEIGHT, position: "relative" }}>
+          <div style={{ height: items.length * ROW_HEIGHT, position: "relative" }}>
             <div style={{ transform: `translateY(${start * ROW_HEIGHT}px)` }}>
               {visible.map((project, index) => (
                 <div

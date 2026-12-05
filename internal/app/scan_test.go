@@ -496,3 +496,59 @@ func TestScan500ProjectsPerformance(t *testing.T) {
 	}
 	t.Logf("500 projects (100 git repos + 4000 node_modules files + grouped AnalyzeRoot): cold=%s, incremental=%s", coldDur, warmDur)
 }
+
+func TestScanOverlappingRootsDeduplicatesEmitCacheAndReclaim(t *testing.T) {
+	service, st := newTestService(t)
+
+	parent := t.TempDir()
+	child := filepath.Join(parent, "team")
+	proj := filepath.Join(child, "api")
+	write(t, filepath.Join(proj, "go.mod"), "module example.com/api\n")
+	write(t, filepath.Join(proj, "main.go"), "package main\nfunc main() {}\n")
+	write(t, filepath.Join(parent, "web", "package.json"), `{"name":"web"}`)
+
+	// Initialize git with a remote so findDuplicates would flag duplicate entries if not deduplicated.
+	repo, err := git.PlainInit(proj, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.CreateRemote(&config.RemoteConfig{
+		Name: "origin",
+		URLs: []string{"https://github.com/acme/api.git"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// User adds both the parent directory and a nested subdirectory as scan roots.
+	if _, err := st.AddRoot(parent); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.AddRoot(child); err != nil {
+		t.Fatal(err)
+	}
+
+	var emitted []model.Project
+	if err := service.scanProjects(context.Background(), model.ScanOptions{MaxDepth: 4}, 1,
+		func(p model.Project) error {
+			emitted = append(emitted, p)
+			return nil
+		}); err != nil {
+		t.Fatal(err)
+	}
+	if len(emitted) != 2 {
+		t.Fatalf("emitted %d projects, want 2 (no duplicates across overlapping roots): %+v", len(emitted), emitted)
+	}
+
+	cached := service.CachedProjects()
+	if len(cached) != 2 {
+		t.Fatalf("CachedProjects returned %d projects, want 2", len(cached))
+	}
+
+	byRoot := service.projectsByRoot()
+	if len(byRoot) != 2 {
+		t.Fatalf("projectsByRoot returned %d projects, want 2", len(byRoot))
+	}
+	if dups := findDuplicates(byRoot); len(dups) != 0 {
+		t.Fatalf("findDuplicates falsely flagged overlapping root project as duplicate: %+v", dups)
+	}
+}

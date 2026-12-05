@@ -167,11 +167,30 @@ type rootProject struct {
 }
 
 // projectsByRoot are the projects of the scans that were kept, with the
-// directory each of them was scanned under.
+// directory each of them was scanned under, deduplicated across overlapping
+// or nested roots so reclaim never treats one directory as a duplicate of itself.
 func (s *RepoService) projectsByRoot() []rootProject {
+	type entry struct {
+		index     int
+		scannedAt time.Time
+		rootLen   int
+	}
 	var out []rootProject
+	seen := make(map[string]entry)
 	for _, cache := range s.store.CachedScans() {
+		realRoot := resolveRealRoot(cache.Path)
+		rootLen := len(cache.Path)
 		for _, p := range cache.Projects {
+			key := canonicalProjectKey(cache.Path, realRoot, p.Path)
+			if prev, ok := seen[key]; ok {
+				if cache.ScannedAt.After(prev.scannedAt) ||
+					(cache.ScannedAt.Equal(prev.scannedAt) && rootLen > prev.rootLen) {
+					out[prev.index] = rootProject{root: cache.Path, project: p}
+					seen[key] = entry{index: prev.index, scannedAt: cache.ScannedAt, rootLen: rootLen}
+				}
+				continue
+			}
+			seen[key] = entry{index: len(out), scannedAt: cache.ScannedAt, rootLen: rootLen}
 			out = append(out, rootProject{root: cache.Path, project: p})
 		}
 	}

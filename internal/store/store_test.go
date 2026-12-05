@@ -1,9 +1,13 @@
 package store
 
 import (
+	"encoding/json"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/qiawen/repo-otter/internal/model"
 )
 
 func newTestStore(t *testing.T) *Store {
@@ -93,5 +97,96 @@ func TestStoreForgetsWhatIsUnderARemovedDirectory(t *testing.T) {
 	}
 	if len(st.OpenedPaths()) != 0 {
 		t.Error("the project should not be among the ones that were opened")
+	}
+}
+
+func TestStoreDeduplicatesSameRootViaSymlink(t *testing.T) {
+	st := newTestStore(t)
+	realDir := filepath.Join(t.TempDir(), "workspace")
+	if err := os.MkdirAll(realDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	linkDir := filepath.Join(t.TempDir(), "workspace-link")
+	if err := os.Symlink(realDir, linkDir); err != nil {
+		t.Skipf("symlink not supported: %v", err)
+	}
+
+	if _, err := st.AddRoot(realDir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.AddRoot(linkDir); err != nil {
+		t.Fatal(err)
+	}
+	if roots := st.Roots(); len(roots) != 1 {
+		t.Fatalf("roots = %+v, want 1 root", roots)
+	}
+}
+
+func TestStoreSelfHealsDuplicateRootsAndCachedProjects(t *testing.T) {
+	dir := t.TempDir()
+	rootDir := filepath.Join(t.TempDir(), "work")
+	if err := os.MkdirAll(rootDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	projDir := filepath.Join(rootDir, "app")
+	raw := storeFile{
+		Roots: []string{rootDir, rootDir + string(filepath.Separator)},
+		Scans: map[string]model.ScanCache{
+			rootDir: {
+				Path: rootDir,
+				Projects: []model.Project{
+					{Path: projDir, Name: "app", TotalSize: 100},
+					{Path: projDir, Name: "app", TotalSize: 100},
+				},
+			},
+		},
+	}
+	data, err := json.Marshal(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "state.json"), data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	st, err := NewStoreAt(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if roots := st.Roots(); len(roots) != 1 {
+		t.Fatalf("roots = %+v, want 1", roots)
+	}
+	scans := st.CachedScans()
+	if len(scans) != 1 || len(scans[0].Projects) != 1 {
+		t.Fatalf("scans = %+v, want 1 scan with 1 project", scans)
+	}
+}
+
+func TestStoreUpdateCachedProjectUpdatesAllOverlappingScans(t *testing.T) {
+	st := newTestStore(t)
+	parent := filepath.Join(t.TempDir(), "work")
+	child := filepath.Join(parent, "team")
+	proj := filepath.Join(child, "api")
+
+	if err := st.SaveScan(model.ScanCache{
+		Path:     parent,
+		Projects: []model.Project{{Path: proj, Name: "api", TotalSize: 100}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SaveScan(model.ScanCache{
+		Path:     child,
+		Projects: []model.Project{{Path: proj, Name: "api", TotalSize: 100}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := st.UpdateCachedProject(model.Project{Path: proj, Name: "api", TotalSize: 999}); err != nil {
+		t.Fatal(err)
+	}
+	for _, sc := range st.CachedScans() {
+		if len(sc.Projects) != 1 || sc.Projects[0].TotalSize != 999 {
+			t.Errorf("scan %q was not updated: %+v", sc.Path, sc.Projects)
+		}
 	}
 }
