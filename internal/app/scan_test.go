@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -324,4 +325,174 @@ func TestScanHandsOverTheNoteAndThePin(t *testing.T) {
 	if !cached[0].Pinned {
 		t.Error("the project should be pinned")
 	}
+}
+
+func TestAnalyzeRootNestedGroupedProjects(t *testing.T) {
+	root := t.TempDir()
+	// Grouped subdirectories containing nested projects + sibling plain file.
+	write(t, filepath.Join(root, "company", "web", "package.json"), `{"name":"web"}`)
+	write(t, filepath.Join(root, "company", "web", "index.ts"), strings.Repeat("a", 500))
+	write(t, filepath.Join(root, "company", "web", "node_modules", "pkg", "a.js"), strings.Repeat("b", 2000))
+	write(t, filepath.Join(root, "company", "api", "go.mod"), "module example.com/api\n")
+	write(t, filepath.Join(root, "company", "api", "main.go"), strings.Repeat("c", 400))
+	write(t, filepath.Join(root, "company", "readme.txt"), strings.Repeat("d", 100))
+
+	service, st := newTestService(t)
+	if _, err := st.AddRoot(root); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.scanProjects(context.Background(), model.ScanOptions{MaxDepth: 3}, 1,
+		func(model.Project) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+
+	analysis, err := service.AnalyzeRoot(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(analysis.Entries) != 1 || analysis.Entries[0].Name != "company" {
+		t.Fatalf("entries = %+v, want [company]", analysis.Entries)
+	}
+	expected := int64(len(`{"name":"web"}`) + 500 + 2000 + len("module example.com/api\n") + 400 + 100)
+	if analysis.Total != expected {
+		t.Errorf("total = %d, want %d", analysis.Total, expected)
+	}
+	// Categories should include deps from the nested project.
+	foundDeps := false
+	for _, s := range analysis.ByCategory {
+		if s.Name == model.ClassDeps && s.Size == 2000 {
+			foundDeps = true
+		}
+	}
+	if !foundDeps {
+		t.Errorf("expected nested project deps slice of 2000 in ByCategory, got %+v", analysis.ByCategory)
+	}
+}
+
+func TestIncrementalScanReusesCacheAndDetectsEdits(t *testing.T) {
+	root := t.TempDir()
+	projDir := filepath.Join(root, "app")
+	write(t, filepath.Join(projDir, "package.json"), `{"name":"app"}`)
+	write(t, filepath.Join(projDir, "README.md"), "# My App\n\n"+strings.Repeat("body ", 4000))
+	write(t, filepath.Join(projDir, "src", "index.ts"), strings.Repeat("x", 300))
+	write(t, filepath.Join(projDir, "node_modules", "lib", "index.js"), strings.Repeat("y", 4096))
+
+	service, st := newTestService(t)
+	if _, err := st.AddRoot(root); err != nil {
+		t.Fatal(err)
+	}
+
+	var first []model.Project
+	if err := service.scanProjects(context.Background(), model.ScanOptions{MaxDepth: 3}, 1,
+		func(p model.Project) error { first = append(first, p); return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if len(first) != 1 {
+		t.Fatalf("first scan = %d, want 1", len(first))
+	}
+	if first[0].Readme != "" {
+		t.Errorf("scan should not load full README body, got len=%d", len(first[0].Readme))
+	}
+	if first[0].ReadmeTitle != "My App" {
+		t.Errorf("ReadmeTitle = %q, want My App", first[0].ReadmeTitle)
+	}
+	if len(first[0].DirStamps) == 0 {
+		t.Error("expected DirStamps to be recorded for incremental reuse")
+	}
+
+	// Second scan (incremental) should produce identical sizes.
+	var second []model.Project
+	if err := service.scanProjects(context.Background(), model.ScanOptions{MaxDepth: 3}, 2,
+		func(p model.Project) error { second = append(second, p); return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if second[0].TotalSize != first[0].TotalSize || second[0].DepSize != 4096 {
+		t.Errorf("incremental scan mismatch: got total=%d dep=%d, want total=%d dep=4096",
+			second[0].TotalSize, second[0].DepSize, first[0].TotalSize)
+	}
+
+	// Add a new package under node_modules -> stamp changes -> DepSize updates.
+	write(t, filepath.Join(projDir, "node_modules", "lib2", "index.js"), strings.Repeat("z", 1024))
+	var third []model.Project
+	if err := service.scanProjects(context.Background(), model.ScanOptions{MaxDepth: 3}, 3,
+		func(p model.Project) error { third = append(third, p); return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if third[0].DepSize != 4096+1024 {
+		t.Errorf("DepSize after adding package = %d, want %d", third[0].DepSize, 4096+1024)
+	}
+}
+
+func TestScan500ProjectsPerformance(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping 500-project scale test in -short mode")
+	}
+	root := t.TempDir()
+	const count = 500
+	groups := []string{"company", "oss", "tools", "experiments", "archive"}
+	for i := 0; i < count; i++ {
+		dir := filepath.Join(root, groups[i%len(groups)], fmt.Sprintf("proj-%03d", i))
+		write(t, filepath.Join(dir, "package.json"), fmt.Sprintf(`{"name":"proj-%03d","dependencies":{"react":"^19.0.0"}}`, i))
+		write(t, filepath.Join(dir, "README.md"), fmt.Sprintf("# Project %03d\n\nSummary.\n", i))
+		write(t, filepath.Join(dir, "src", "index.ts"), strings.Repeat("export const x = 1;\n", 10))
+		// Give each project a node_modules subtree with multiple files.
+		for j := 0; j < 8; j++ {
+			write(t, filepath.Join(dir, "node_modules", fmt.Sprintf("pkg-%d", j), "index.js"), strings.Repeat("a", 512))
+		}
+		// Make 100 of them real git repos.
+		if i%5 == 0 {
+			repo, err := git.PlainInit(dir, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			write(t, filepath.Join(dir, ".gitignore"), "node_modules/\n")
+			wt, err := repo.Worktree()
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, _ = wt.Add("package.json")
+			_, _ = wt.Add(".gitignore")
+			h, err := wt.Commit("init", &git.CommitOptions{
+				Author: &object.Signature{Name: "Dev", Email: "dev@example.com", When: time.Now()},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, _ = repo.CreateRemote(&config.RemoteConfig{
+				Name: "origin",
+				URLs: []string{fmt.Sprintf("https://github.com/org/proj-%03d.git", i)},
+			})
+			_ = repo.Storer.SetReference(plumbing.NewHashReference(
+				plumbing.NewRemoteReferenceName("origin", "master"), h,
+			))
+		}
+	}
+
+	service, st := newTestService(t)
+	if _, err := st.AddRoot(root); err != nil {
+		t.Fatal(err)
+	}
+
+	coldStart := time.Now()
+	coldCount := 0
+	if err := service.scanProjects(context.Background(), model.ScanOptions{MaxDepth: 3}, 1,
+		func(model.Project) error { coldCount++; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	coldDur := time.Since(coldStart)
+	if coldCount != count {
+		t.Fatalf("cold scan found %d, want %d", coldCount, count)
+	}
+
+	warmStart := time.Now()
+	warmCount := 0
+	if err := service.scanProjects(context.Background(), model.ScanOptions{MaxDepth: 3}, 2,
+		func(model.Project) error { warmCount++; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	warmDur := time.Since(warmStart)
+	if warmCount != count {
+		t.Fatalf("warm scan found %d, want %d", warmCount, count)
+	}
+	t.Logf("500 projects (100 git repos + 4000 node_modules files + grouped AnalyzeRoot): cold=%s, incremental=%s", coldDur, warmDur)
 }

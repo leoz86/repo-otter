@@ -88,6 +88,22 @@ func (s *RepoService) projectAt(path string) (model.Project, bool) {
 	return project, ok
 }
 
+// projectsUnder returns a snapshot of all remembered projects residing at or
+// below rootPath.
+func (s *RepoService) projectsUnder(rootPath string) []model.Project {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	clean := filepath.Clean(rootPath)
+	prefix := clean + string(filepath.Separator)
+	var out []model.Project
+	for path, p := range s.lastProjects {
+		if path == clean || strings.HasPrefix(path, prefix) {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
 // Roots returns the directories the scanner looks through.
 func (s *RepoService) Roots() []model.Root {
 	if err := s.setup(); err != nil {
@@ -226,6 +242,7 @@ func (s *RepoService) CachedProjects() []model.Project {
 	out := make([]model.Project, 0, len(s.store.CachedScans()))
 	for _, p := range s.allCachedProjects() {
 		s.applyTags(&p)
+		p.SanitizeUTF8()
 		out = append(out, p)
 	}
 	s.applyMeta(out)
@@ -306,7 +323,11 @@ func (s *RepoService) setLastDiff(diff model.ScanDiff) {
 // Readme reads the README of the project at path, when it is asked for.
 func (s *RepoService) Readme(path string) (model.ReadmeInfo, error) {
 	name, content, title := project.ReadReadme(path)
-	return model.ReadmeInfo{Name: name, Content: content, Title: title}, nil
+	return model.ReadmeInfo{
+		Name:    model.CleanUTF8(name),
+		Content: model.CleanUTF8(content),
+		Title:   model.CleanUTF8(title),
+	}, nil
 }
 
 // Settings returns the things the user can change.

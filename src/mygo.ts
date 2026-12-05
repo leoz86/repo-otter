@@ -324,6 +324,17 @@ export interface Project {
   lastOpened: string;
   /** State is what git said about the project, when it was looked at. */
   state?: ProjectState;
+  /**
+   * DirStamps records lightweight fingerprints of special directories (such
+   * as node_modules, target, .git) so subsequent scans can reuse unchanged
+   * directory sizes without re-walking tens of thousands of files.
+   */
+  dirStamps?: Record<string, string>;
+  /**
+   * GitStamp records a lightweight fingerprint of git metadata files so
+   * unchanged repositories can reuse their cached ProjectState.
+   */
+  gitStamp?: string;
 }
 
 /**
@@ -457,6 +468,11 @@ export interface ScanOptions {
    * shared module cache, which live outside the project.
    */
   includeGoCache: boolean;
+  /**
+   * Force bypasses incremental directory/git caches and re-measures
+   * everything from scratch on disk.
+   */
+  force?: boolean;
 }
 
 /** ScanProgress says how far a scan has come. */
@@ -466,7 +482,7 @@ export interface ScanProgress {
    * scan it has already replaced.
    */
   id: number;
-  /** Phase is 查找项目, 统计项目 or 完成. */
+  /** Phase is search, measure, space or done. */
   phase: string;
   /** Root is the directory being walked, and RootName its name. */
   root: string;
@@ -730,8 +746,9 @@ export const RepoService = {
   analyze: bind<[string, SpaceOptions], SpaceAnalysis>("RepoService.Analyze", (path: string, opts: SpaceOptions) => [path, opts]),
   /**
    * AnalyzeRoot tells where the space of the folder at path goes, one entry
-   * for every project and every directory in it. The projects keep the size
-   * the scan measured, so only what is not a project is measured again.
+   * for every project and every directory in it. Projects already measured
+   * (including projects nested inside grouping folders) reuse their cached size
+   * instead of being walked a second time.
    */
   analyzeRoot: bind<[string], FolderAnalysis>("RepoService.AnalyzeRoot", (path: string) => [path]),
   /**

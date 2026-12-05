@@ -135,7 +135,7 @@ export default function App() {
   // Whether the list is in the mode where projects are picked.
   const [picking, setPicking] = useState(false);
 
-  const scan = useCallback(async (root?: string) => {
+  const scan = useCallback(async (root?: string, force = false) => {
     const seq = ++scanSeq.current;
     setScanning(true);
     setScanScope(root ? (roots.find((r) => r.path === root)?.name ?? root) : null);
@@ -160,12 +160,28 @@ export default function App() {
     setProjects([...others, ...found.values()]);
     try {
       const channel = new Channel<Project>();
-      const done = RepoService.scan({ ...options, root: root ?? "" }, channel);
+      const done = RepoService.scan({ ...options, root: root ?? "", force }, channel);
       const buffer: Project[] = [];
-      for await (const project of channel) {
-        buffer.push(project);
-        found.set(project.path, project);
-        if (buffer.length % 25 === 0) setProjects([...others, ...found.values()]);
+      let dirty = false;
+      let flushTimer: ReturnType<typeof setTimeout> | null = null;
+      const scheduleFlush = () => {
+        if (flushTimer !== null) return;
+        flushTimer = setTimeout(() => {
+          flushTimer = null;
+          if (!dirty || scanSeq.current !== seq) return;
+          dirty = false;
+          setProjects([...others, ...found.values()]);
+        }, 120);
+      };
+      try {
+        for await (const project of channel) {
+          buffer.push(project);
+          found.set(project.path, project);
+          dirty = true;
+          scheduleFlush();
+        }
+      } finally {
+        if (flushTimer !== null) clearTimeout(flushTimer);
       }
       await done;
       const merged = mergeScan(existing, root, buffer);
@@ -690,7 +706,7 @@ export default function App() {
         }
         error={error}
         canScan={roots.length > 0}
-        onScan={() => (scanning ? cancelScan() : void scan())}
+        onScan={(force) => (scanning ? cancelScan() : void scan(undefined, force))}
         scanAllLabel={t2("scanAll")}
         onCancel={cancelScan}
         onOpenPalette={() => setPaletteOpen(true)}

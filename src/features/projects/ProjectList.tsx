@@ -108,12 +108,15 @@ export function ProjectList({
   const firstRow = Math.max(0, Math.floor(scrollTop / CARD_HEIGHT) - OVERSCAN);
   const lastRow = Math.min(rows, Math.ceil((scrollTop + height) / CARD_HEIGHT) + OVERSCAN);
   const firstRowIndex = mode === "cards" ? firstRow : 0;
+  const start =
+    mode === "cards"
+      ? firstRow * columns
+      : Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - OVERSCAN);
   const visibleCount =
     mode === "cards"
       ? (lastRow - firstRow) * columns
-      : Math.min(projects.length, Math.ceil((scrollTop + height) / ROW_HEIGHT) + OVERSCAN * 2);
-  const start = mode === "cards" ? firstRow * columns : Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - OVERSCAN);
-  const visible = projects.slice(start, start + visibleCount);
+      : Math.min(projects.length - start, Math.ceil(height / ROW_HEIGHT) + OVERSCAN * 2);
+  const visible = projects.slice(start, start + Math.max(0, visibleCount));
 
   const TagIcons = ({ project }: { project: Project }) => {
     const tagOf = (name: string) => tags.find((tag) => tag.name === name);

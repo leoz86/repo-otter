@@ -31,7 +31,7 @@ interface Props {
   scanAllLabel: string;
   error: string | null;
   canScan: boolean;
-  onScan: () => void;
+  onScan: (force?: boolean) => void;
   onCancel: () => void;
   onOpenPalette: () => void;
 }
@@ -135,9 +135,9 @@ export function TopBar({
         <ThemeMenu />
 
         <button
-          onClick={onScan}
+          onClick={(e) => onScan(e.shiftKey)}
           disabled={!scanning && !canScan}
-          title={scanAllLabel}
+          title={`${scanAllLabel} (Shift+Click: full rescan)`}
           className={cx(
             "flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-[12px] font-medium text-white transition",
             "disabled:cursor-not-allowed disabled:opacity-50",

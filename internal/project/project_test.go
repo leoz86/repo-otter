@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/qiawen/repo-otter/internal/model"
 )
@@ -251,5 +252,47 @@ func TestMeasurePlainDirCountsTheFiles(t *testing.T) {
 	}
 	if _, err := os.Stat(dir); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestMeasureSanitizesNonUTF8ManifestsAndReadme(t *testing.T) {
+	dir := t.TempDir()
+	// UTF-16LE requirements.txt (common from PowerShell pip freeze > requirements.txt)
+	utf16Req := []byte{0xFF, 0xFE}
+	for _, r := range "fastapi==0.115.0\r\nrequests==2.32.0\r\n" {
+		utf16Req = append(utf16Req, byte(r), 0x00)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "requirements.txt"), utf16Req, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// pom.xml with invalid GBK / non-UTF-8 bytes inside artifactId
+	badPom := append([]byte("<project><artifactId>demo-"), 0x80, 0xFE)
+	badPom = append(badPom, []byte("-lib</artifactId></project>")...)
+	if err := os.WriteFile(filepath.Join(dir, "pom.xml"), badPom, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// README with invalid UTF-8 bytes in title
+	badReadme := append([]byte("# Title "), 0xC0, 0xAF, '\n')
+	if err := os.WriteFile(filepath.Join(dir, "README.md"), badReadme, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	p := Measure(dir, model.ScanOptions{MaxDepth: 2})
+	p.SanitizeUTF8()
+
+	foundFastAPI := false
+	for _, dep := range p.Dependencies {
+		if !utf8.ValidString(dep) {
+			t.Fatalf("dependency %q contains invalid UTF-8", dep)
+		}
+		if dep == "fastapi" {
+			foundFastAPI = true
+		}
+	}
+	if !foundFastAPI {
+		t.Errorf("expected UTF-16LE requirements.txt to decode fastapi, got %v", p.Dependencies)
+	}
+	if !utf8.ValidString(p.ReadmeTitle) {
+		t.Fatalf("ReadmeTitle %q contains invalid UTF-8", p.ReadmeTitle)
 	}
 }

@@ -1,15 +1,47 @@
 package project
 
 import (
+	"encoding/binary"
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
+	"unicode/utf16"
+	"unicode/utf8"
 
 	"github.com/qiawen/repo-otter/internal/model"
 )
+
+// decodeManifestText turns raw manifest bytes into valid UTF-8 text,
+// gracefully decoding UTF-16LE/BE (e.g., PowerShell pip freeze output),
+// stripping UTF-8 BOM, and removing invalid byte sequences (e.g., GBK comments).
+func decodeManifestText(data []byte) string {
+	if len(data) >= 2 && data[0] == 0xFF && data[1] == 0xFE {
+		return decodeUTF16(data[2:], binary.LittleEndian)
+	}
+	if len(data) >= 2 && data[0] == 0xFE && data[1] == 0xFF {
+		return decodeUTF16(data[2:], binary.BigEndian)
+	}
+	if len(data) >= 3 && data[0] == 0xEF && data[1] == 0xBB && data[2] == 0xBF {
+		data = data[3:]
+	}
+	s := string(data)
+	if !utf8.ValidString(s) {
+		s = strings.ToValidUTF8(s, "")
+	}
+	return s
+}
+
+func decodeUTF16(b []byte, order binary.ByteOrder) string {
+	n := len(b) / 2
+	u16 := make([]uint16, n)
+	for i := range n {
+		u16[i] = order.Uint16(b[i*2:])
+	}
+	return string(utf16.Decode(u16))
+}
 
 // projectMarkers are the files and directories that make a directory a
 // project. A directory with one of them is a project root.
@@ -59,10 +91,45 @@ var skipDirs = map[string]bool{
 	".mygo": true, ".agents": true, ".expo": true, ".serverless": true,
 }
 
+// projectMarkerSet is the O(1) lookup form of projectMarkers.
+var projectMarkerSet = func() map[string]bool {
+	m := make(map[string]bool, len(projectMarkers))
+	for _, k := range projectMarkers {
+		m[k] = true
+	}
+	return m
+}()
+
+// projectSuffixes are the extension markers checked without filepath.Match.
+var projectSuffixes = []string{".csproj", ".sln", ".fsproj", ".vbproj", ".xcodeproj"}
+
+// hasProjectMarker reports whether entries contain any marker that identifies
+// the directory as a project root.
+func hasProjectMarker(entries []os.DirEntry) bool {
+	for _, e := range entries {
+		name := e.Name()
+		if e.IsDir() {
+			if name == ".git" || strings.HasSuffix(name, ".xcodeproj") {
+				return true
+			}
+			continue
+		}
+		if projectMarkerSet[name] {
+			return true
+		}
+		for _, suf := range projectSuffixes {
+			if strings.HasSuffix(name, suf) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // isProjectDir reports whether the directory is a project root, and the
 // markers that made it one.
 func isProjectDir(dir string) (bool, []string) {
-	entries, err := os.ReadDir(dir)
+	entries, err := readDirUnsorted(dir)
 	if err != nil {
 		return false, nil
 	}
@@ -70,22 +137,22 @@ func isProjectDir(dir string) (bool, []string) {
 	for _, e := range entries {
 		name := e.Name()
 		if e.IsDir() {
-			if name == ".git" {
+			if name == ".git" || strings.HasSuffix(name, ".xcodeproj") {
 				found = append(found, name)
 			}
 			continue
 		}
-		for _, marker := range projectMarkers {
-			if name == marker {
-				found = append(found, name)
-			}
+		if projectMarkerSet[name] {
+			found = append(found, name)
+			continue
 		}
 		if len(found) > 0 {
 			continue
 		}
-		for _, glob := range projectGlobs {
-			if ok, _ := filepath.Match(glob, name); ok {
+		for _, suf := range projectSuffixes {
+			if strings.HasSuffix(name, suf) {
 				found = append(found, name)
+				break
 			}
 		}
 	}
@@ -311,7 +378,7 @@ func parsePackageJSON(data []byte) ([]string, []string) {
 func parseGoMod(data []byte) ([]string, []string) {
 	var out []string
 	var raw []string
-	for _, line := range strings.Split(string(data), "\n") {
+	for _, line := range strings.Split(decodeManifestText(data), "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" || strings.HasPrefix(line, "//") || strings.HasPrefix(line, "replace") {
 			continue
@@ -339,7 +406,7 @@ func parseGoMod(data []byte) ([]string, []string) {
 func parseRequirements(data []byte) ([]string, []string) {
 	var out []string
 	var raw []string
-	for _, line := range strings.Split(string(data), "\n") {
+	for _, line := range strings.Split(decodeManifestText(data), "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, "-") {
 			continue
@@ -379,7 +446,7 @@ var (
 func parsePyproject(data []byte) ([]string, []string) {
 	var out []string
 	var raw []string
-	text := string(data)
+	text := decodeManifestText(data)
 	for _, block := range pyprojectDeps.FindAllStringSubmatch(text, -1) {
 		for _, item := range pyprojectItem.FindAllStringSubmatch(block[1], -1) {
 			raw = append(raw, item[1])
@@ -411,7 +478,7 @@ func parseCargoToml(data []byte) ([]string, []string) {
 	var out []string
 	var raw []string
 	inDeps := false
-	for _, line := range strings.Split(string(data), "\n") {
+	for _, line := range strings.Split(decodeManifestText(data), "\n") {
 		line = strings.TrimSpace(line)
 		if strings.HasPrefix(line, "[") {
 			inDeps = line == "[dependencies]" || line == "[dev-dependencies]" ||
@@ -442,7 +509,7 @@ func parsePomXML(data []byte) ([]string, []string) {
 	var out []string
 	var raw []string
 	re := regexp.MustCompile(`<artifactId>([^<]+)</artifactId>`)
-	for _, m := range re.FindAllStringSubmatch(string(data), -1) {
+	for _, m := range re.FindAllStringSubmatch(decodeManifestText(data), -1) {
 		raw = append(raw, m[1])
 		if label, ok := javaLibraries[m[1]]; ok {
 			out = append(out, label)
@@ -457,7 +524,7 @@ var gradleDep = regexp.MustCompile(`["']([\w.\-]+):([\w.\-]+)(:[^"']*)?["']`)
 func parseGradle(data []byte) ([]string, []string) {
 	var out []string
 	var raw []string
-	for _, m := range gradleDep.FindAllStringSubmatch(string(data), -1) {
+	for _, m := range gradleDep.FindAllStringSubmatch(decodeManifestText(data), -1) {
 		raw = append(raw, m[1]+":"+m[2])
 		if label, ok := javaLibraries[m[2]]; ok {
 			out = append(out, label)
@@ -471,7 +538,7 @@ func parseGemfile(data []byte) ([]string, []string) {
 	var out []string
 	var raw []string
 	re := regexp.MustCompile(`(?m)^\s*gem\s+["']([^"']+)["']`)
-	for _, m := range re.FindAllStringSubmatch(string(data), -1) {
+	for _, m := range re.FindAllStringSubmatch(decodeManifestText(data), -1) {
 		raw = append(raw, m[1])
 		if label, ok := rubyLibraries[m[1]]; ok {
 			out = append(out, label)
@@ -525,7 +592,7 @@ func parseDotNet(dir string) ([]string, []string, string) {
 			continue
 		}
 		re := regexp.MustCompile(`<PackageReference\s+Include="([^"]+)"`)
-		for _, m := range re.FindAllStringSubmatch(string(data), -1) {
+		for _, m := range re.FindAllStringSubmatch(decodeManifestText(data), -1) {
 			raw = append(raw, m[1])
 			if label, ok := dotnetLibraries[m[1]]; ok {
 				out = append(out, label)

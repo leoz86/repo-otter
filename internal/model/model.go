@@ -6,7 +6,81 @@ package model
 import (
 	"strings"
 	"time"
+	"unicode/utf8"
 )
+
+// CleanUTF8 returns s unchanged when it is already valid UTF-8 (zero
+// allocations), and replaces any invalid byte sequences otherwise so strict
+// JSON encoders (encoding/json/v2 / jsontext) never fail on arbitrary disk data.
+func CleanUTF8(s string) string {
+	if utf8.ValidString(s) {
+		return s
+	}
+	return strings.ToValidUTF8(s, "\uFFFD")
+}
+
+func cleanUTF8Slice(items []string) {
+	for i, s := range items {
+		if !utf8.ValidString(s) {
+			items[i] = strings.ToValidUTF8(s, "\uFFFD")
+		}
+	}
+}
+
+// SanitizeUTF8 ensures every string field inside Project is valid UTF-8.
+func (p *Project) SanitizeUTF8() {
+	p.Path = CleanUTF8(p.Path)
+	p.Name = CleanUTF8(p.Name)
+	p.NameSource = CleanUTF8(p.NameSource)
+	p.Remote = CleanUTF8(p.Remote)
+	p.RemoteWeb = CleanUTF8(p.RemoteWeb)
+	p.Host = CleanUTF8(p.Host)
+	p.Owner = CleanUTF8(p.Owner)
+	p.Branch = CleanUTF8(p.Branch)
+	p.PrimaryLang = CleanUTF8(p.PrimaryLang)
+	p.Ecosystem = CleanUTF8(p.Ecosystem)
+	p.WorktreeMain = CleanUTF8(p.WorktreeMain)
+	p.GitEmail = CleanUTF8(p.GitEmail)
+	p.Readme = CleanUTF8(p.Readme)
+	p.ReadmeName = CleanUTF8(p.ReadmeName)
+	p.ReadmeTitle = CleanUTF8(p.ReadmeTitle)
+	p.Note = CleanUTF8(p.Note)
+	p.GitStamp = CleanUTF8(p.GitStamp)
+
+	cleanUTF8Slice(p.Stack)
+	cleanUTF8Slice(p.Manifests)
+	cleanUTF8Slice(p.Dependencies)
+	cleanUTF8Slice(p.EnvFiles)
+	cleanUTF8Slice(p.Tags)
+	cleanUTF8Slice(p.ManualTags)
+	cleanUTF8Slice(p.AutoTags)
+	cleanUTF8Slice(p.OffTags)
+
+	for i := range p.AIModels {
+		p.AIModels[i].Name = CleanUTF8(p.AIModels[i].Name)
+		p.AIModels[i].Path = CleanUTF8(p.AIModels[i].Path)
+		p.AIModels[i].Format = CleanUTF8(p.AIModels[i].Format)
+	}
+	for i := range p.DepGroups {
+		p.DepGroups[i].Path = CleanUTF8(p.DepGroups[i].Path)
+	}
+	if p.State != nil {
+		p.State.Path = CleanUTF8(p.State.Path)
+		p.State.Branch = CleanUTF8(p.State.Branch)
+		p.State.LastCommitMessage = CleanUTF8(p.State.LastCommitMessage)
+	}
+	if len(p.DirStamps) > 0 {
+		for k, v := range p.DirStamps {
+			ck, cv := CleanUTF8(k), CleanUTF8(v)
+			if ck != k {
+				delete(p.DirStamps, k)
+			}
+			if ck != k || cv != v {
+				p.DirStamps[ck] = cv
+			}
+		}
+	}
+}
 
 // ScanOptions are the options of one scan.
 type ScanOptions struct {
@@ -20,6 +94,9 @@ type ScanOptions struct {
 	// IncludeGoCache measures the dependencies a Go project keeps in the
 	// shared module cache, which live outside the project.
 	IncludeGoCache bool `json:"includeGoCache"`
+	// Force bypasses incremental directory/git caches and re-measures
+	// everything from scratch on disk.
+	Force bool `json:"force,omitempty"`
 }
 
 // Language is how much of a project is written in one language.
@@ -131,6 +208,13 @@ type Project struct {
 	LastOpened string `json:"lastOpened"`
 	// State is what git said about the project, when it was looked at.
 	State *ProjectState `json:"state,omitempty"`
+	// DirStamps records lightweight fingerprints of special directories (such
+	// as node_modules, target, .git) so subsequent scans can reuse unchanged
+	// directory sizes without re-walking tens of thousands of files.
+	DirStamps map[string]string `json:"dirStamps,omitempty"`
+	// GitStamp records a lightweight fingerprint of git metadata files so
+	// unchanged repositories can reuse their cached ProjectState.
+	GitStamp string `json:"gitStamp,omitempty"`
 }
 
 // ScanCache is what a scan found in one directory, kept so that the app can
@@ -379,6 +463,13 @@ type ProjectMeta struct {
 	LastOpened string `json:"lastOpened"`
 	// State is what git said about the project, when it was looked at.
 	State *ProjectState `json:"state,omitempty"`
+	// DirStamps records lightweight fingerprints of special directories (such
+	// as node_modules, target, .git) so subsequent scans can reuse unchanged
+	// directory sizes without re-walking tens of thousands of files.
+	DirStamps map[string]string `json:"dirStamps,omitempty"`
+	// GitStamp records a lightweight fingerprint of git metadata files so
+	// unchanged repositories can reuse their cached ProjectState.
+	GitStamp string `json:"gitStamp,omitempty"`
 }
 
 // The classes a special directory falls into. They are keys, so that the

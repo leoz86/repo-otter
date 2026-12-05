@@ -1,6 +1,26 @@
 {
-  "latest": "0.2.1-beta",
+  "latest": "0.2.2-beta",
   "releases": [
+    {
+      "version": "0.2.2-beta",
+      "date": "2026-12-05",
+      "notes": {
+        "zh-CN": [
+          "面向 500+ 本地项目规模大幅重构扫描性能：重写纯 Go 只读 Git 状态检查（基于 .git/index stat 快路径 + .gitignore 子树实时跳过 + 剪枝 BFS 统计未推送/落后提交），大幅降低大仓库扫描耗时。",
+          "新增增量指纹缓存：未发生变化的 node_modules / target / .venv / .git 等特殊目录与 Git 状态在日常重扫时直接 O(1) 复用；按住 Shift 点击「扫描」可强制全量冷重扫。",
+          "消除分组子目录在空间汇总（AnalyzeRoot）时的二次全盘遍历，改用无排序目录读取、固定工作池（最高 16 并发）与完成即流式推送（消除巨型仓库队头阻塞），扫描阶段仅预读 4 KB README 标题。",
+          "修复列表模式滚动到底部时虚拟滚动渲染行数随滚动位置增长的问题，并优化流式接收 120ms 节流刷新。",
+          "兼容 UTF-16LE/BE、GBK 等非 UTF-8 编码的依赖清单（如 requirements.txt / pom.xml）与 README，修复大规模扫描时触发 jsontext invalid UTF-8 编码中断的问题。"
+        ],
+        "en-US": [
+          "Major scan performance overhaul for 500+ local repositories: replaced go-git full-tree hashing with a strictly read-only .git/index stat fast path, incremental .gitignore directory pruning, and visited-pruned BFS for ahead/behind counts.",
+          "Added incremental fingerprint caching for unchanged special directories (node_modules, target, .venv, .git) and Git states so repeat scans finish in a fraction of the time; Shift+Click Scan triggers a full cold rescan.",
+          "Eliminated duplicate full-tree re-walks in AnalyzeRoot for grouped subdirectories, switched to unsorted directory reads, increased bounded worker concurrency (up to 16), removed head-of-line streaming blocking, and limited scan-time README reads to a 4 KB title peek.",
+          "Fixed list-mode virtualization window growth on deep scroll and throttled streaming UI flushes to 120ms.",
+          "Added UTF-16/non-UTF-8 manifest decoding and full-project UTF-8 sanitization to prevent jsontext invalid UTF-8 channel encoding errors on legacy or Windows-generated manifests."
+        ]
+      }
+    },
     {
       "version": "0.2.1-beta",
       "date": "2026-12-05",

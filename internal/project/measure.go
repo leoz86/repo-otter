@@ -4,12 +4,14 @@
 package project
 
 import (
-	"io/fs"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
+	"unicode/utf8"
 
 	"github.com/go-enry/go-enry/v2"
 
@@ -22,52 +24,73 @@ import (
 // language it happens to have the extension of.
 const maxLanguageFileSize = 2 << 20
 
-// maxReadmeSize is how much of a README the app reads.
+// maxReadmeSize is how much of a README the app reads when opened on demand.
 const maxReadmeSize = 512 << 10
 
-// MeasureDirSize adds up the size of every file under dir.
-func MeasureDirSize(dir string) int64 {
-	var total int64
-	_ = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			if d != nil && d.IsDir() {
-				return fs.SkipDir
-			}
-			return nil
-		}
-		if d.IsDir() {
-			return nil
-		}
-		info, err := d.Info()
-		if err != nil {
-			return nil
-		}
-		total += info.Size()
-		return nil
-	})
-	return total
+// maxReadmeHeaderSize is how much of a README the scanner peeks to extract
+// the title during a directory scan without pulling full README bodies into
+// memory or over IPC.
+const maxReadmeHeaderSize = 4 << 10
+
+// readDirUnsorted reads all directory entries without sorting them. For large
+// directories such as node_modules or target, skipping alphabetical sorting
+// avoids substantial CPU and allocation overhead.
+func readDirUnsorted(dir string) ([]os.DirEntry, error) {
+	f, err := os.Open(dir)
+	if err != nil {
+		return nil, err
+	}
+	entries, err := f.ReadDir(-1)
+	_ = f.Close()
+	return entries, err
 }
 
-// MeasurePlainDir measures a directory that holds no project.
+// MeasureDirSize adds up the size of every file under dir using an unsorted
+// directory walk.
+func MeasureDirSize(dir string) int64 {
+	size, _ := MeasurePlainDir(dir)
+	return size
+}
+
+// MeasurePlainDir measures a directory that holds no project using an unsorted
+// directory walk.
 func MeasurePlainDir(dir string) (size int64, files int) {
-	_ = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+	return MeasurePlainDirSkipping(dir, nil, nil)
+}
+
+// MeasurePlainDirSkipping walks dir without sorting entries, skipping any
+// directory whose full path is in skipPaths or matches shouldSkip(path, name).
+func MeasurePlainDirSkipping(dir string, skipPaths map[string]bool, shouldSkip func(path, name string) bool) (size int64, files int) {
+	stack := []string{dir}
+	for len(stack) > 0 {
+		cur := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+
+		entries, err := readDirUnsorted(cur)
 		if err != nil {
-			if d != nil && d.IsDir() {
-				return fs.SkipDir
+			continue
+		}
+		for _, d := range entries {
+			name := d.Name()
+			if d.IsDir() {
+				child := filepath.Join(cur, name)
+				if skipPaths != nil && skipPaths[child] {
+					continue
+				}
+				if shouldSkip != nil && shouldSkip(child, name) {
+					continue
+				}
+				stack = append(stack, child)
+				continue
 			}
-			return nil
+			info, err := d.Info()
+			if err != nil {
+				continue
+			}
+			size += info.Size()
+			files++
 		}
-		if d.IsDir() {
-			return nil
-		}
-		info, err := d.Info()
-		if err != nil {
-			return nil
-		}
-		size += info.Size()
-		files++
-		return nil
-	})
+	}
 	return size, files
 }
 
@@ -133,94 +156,184 @@ var markupLanguages = map[string]bool{
 	"Dotenv": true, "Rich Text Format": true,
 }
 
+// specialDirStamp builds a fast lightweight stamp for a special directory
+// (node_modules, target, .git, .venv, etc.) without walking its full subtree.
+func specialDirStamp(path, class, projectDir string) string {
+	st, err := os.Stat(path)
+	if err != nil {
+		return ""
+	}
+	var b strings.Builder
+	b.Grow(96)
+	b.WriteString(strconv.FormatInt(st.ModTime().UnixNano(), 36))
+	if class == model.ClassVCS {
+		// Include git pack/index/head mtimes so commits or gc invalidate .git size.
+		if gs := gitx.QuickStamp(projectDir); gs != "" {
+			b.WriteByte('|')
+			b.WriteString(gs)
+		}
+		if packSt, perr := os.Stat(filepath.Join(path, "objects", "pack")); perr == nil {
+			b.WriteString("|pk=")
+			b.WriteString(strconv.FormatInt(packSt.ModTime().UnixNano(), 36))
+		}
+		return b.String()
+	}
+	// Check immediate child count and max mtime (1 single unsorted ReadDir, O(immediate children)).
+	if entries, rerr := readDirUnsorted(path); rerr == nil {
+		var maxMtime int64
+		for _, e := range entries {
+			if info, ierr := e.Info(); ierr == nil {
+				if ns := info.ModTime().UnixNano(); ns > maxMtime {
+					maxMtime = ns
+				}
+			}
+		}
+		b.WriteByte(':')
+		b.WriteString(strconv.Itoa(len(entries)))
+		b.WriteByte(':')
+		b.WriteString(strconv.FormatInt(maxMtime, 36))
+	}
+	return b.String()
+}
+
+// parseCachedDirSize checks whether an entry "stamp=size" matches stamp and
+// returns the cached size if so.
+func parseCachedDirSize(entry, stamp string) (int64, bool) {
+	if stamp == "" || entry == "" {
+		return 0, false
+	}
+	prefix := stamp + "="
+	if !strings.HasPrefix(entry, prefix) {
+		return 0, false
+	}
+	n, err := strconv.ParseInt(entry[len(prefix):], 10, 64)
+	if err != nil || n < 0 {
+		return 0, false
+	}
+	return n, true
+}
+
 // Measure measures the project at dir: how much of it is code, how much of
 // it is dependencies, which languages it is written in and which
 // technologies it uses.
 func Measure(dir string, opts model.ScanOptions) model.Project {
+	return MeasureWithCache(dir, opts, nil, nil)
+}
+
+// MeasureWithCache measures the project at dir while optionally reusing
+// unchanged special-directory sizes from cached (unless opts.Force is true)
+// and deduplicating shared Go module cache lookups via goMemo.
+func MeasureWithCache(dir string, opts model.ScanOptions, cached *model.Project, goMemo *sync.Map) model.Project {
 	p := model.Project{Path: dir}
 	groups := map[string]*model.DepGroup{}
 	languages := map[string]*model.Language{}
+	dirStamps := map[string]string{}
 
-	_ = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+	var cachedStamps map[string]string
+	if !opts.Force && cached != nil && len(cached.DirStamps) > 0 {
+		cachedStamps = cached.DirStamps
+	}
+
+	var rootEntries []os.DirEntry
+	stack := []string{dir}
+	for len(stack) > 0 {
+		cur := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+
+		entries, err := readDirUnsorted(cur)
 		if err != nil {
-			if d != nil && d.IsDir() {
-				return fs.SkipDir
-			}
-			return nil
+			continue
 		}
-		name := d.Name()
-		if d.IsDir() {
-			if path == dir {
-				return nil
-			}
-			// A directory that is one of the known ones is measured as a
-			// whole, and put in the class it belongs to.
-			if class, ok := specialDirs[name]; ok {
-				size := MeasureDirSize(path)
-				switch class.Class {
-				case model.ClassVCS:
-					p.VCSSize += size
-				case model.ClassDeps:
-					p.DepSize += size
-				case model.ClassBuild:
-					p.BuildSize += size
-				case model.ClassIDE:
-					p.IDESize += size
-				case model.ClassCache:
-					p.CacheSize += size
-				}
-				key := class.Class + "/" + class.Tool
-				if group, ok := groups[key]; ok {
-					group.Size += size
-					group.Count++
-				} else {
-					groups[key] = &model.DepGroup{
-						Class: class.Class,
-						Tool:  class.Tool,
-						Size:  size,
-						Count: 1,
-						Path:  path,
+		if cur == dir {
+			rootEntries = entries
+		}
+
+		for _, d := range entries {
+			name := d.Name()
+			path := filepath.Join(cur, name)
+			if d.IsDir() {
+				// A directory that is one of the known ones is measured as a
+				// whole (or reused from incremental cache), and put in the
+				// class it belongs to.
+				if class, ok := specialDirs[name]; ok {
+					stamp := specialDirStamp(path, class.Class, dir)
+					size, hit := parseCachedDirSize(cachedStamps[path], stamp)
+					if !hit {
+						size = MeasureDirSize(path)
 					}
+					if stamp != "" {
+						dirStamps[path] = stamp + "=" + strconv.FormatInt(size, 10)
+					}
+					switch class.Class {
+					case model.ClassVCS:
+						p.VCSSize += size
+					case model.ClassDeps:
+						p.DepSize += size
+					case model.ClassBuild:
+						p.BuildSize += size
+					case model.ClassIDE:
+						p.IDESize += size
+					case model.ClassCache:
+						p.CacheSize += size
+					}
+					key := class.Class + "/" + class.Tool
+					if group, ok := groups[key]; ok {
+						group.Size += size
+						group.Count++
+					} else {
+						groups[key] = &model.DepGroup{
+							Class: class.Class,
+							Tool:  class.Tool,
+							Size:  size,
+							Count: 1,
+							Path:  path,
+						}
+					}
+					continue
 				}
-				return fs.SkipDir
+				stack = append(stack, path)
+				continue
 			}
-			return nil
+
+			info, err := d.Info()
+			if err != nil {
+				continue
+			}
+			size := info.Size()
+			p.SourceSize += size
+			p.FileCount++
+			if info.ModTime().After(p.LastFile) {
+				p.LastFile = info.ModTime()
+			}
+			if format := AIModelFormat(name, size); format != "" {
+				p.AIModels = append(p.AIModels, model.AIModel{
+					Name:   name,
+					Path:   path,
+					Size:   size,
+					Format: format,
+				})
+				p.AIModelSize += size
+			}
+			if size > maxLanguageFileSize {
+				continue
+			}
+			lang, ok := LanguageOf(name)
+			if !ok {
+				continue
+			}
+			l := languages[lang]
+			if l == nil {
+				l = &model.Language{Name: lang, Color: enry.GetColor(lang)}
+				languages[lang] = l
+			}
+			l.Files++
+			l.Size += size
 		}
-		info, err := d.Info()
-		if err != nil {
-			return nil
-		}
-		size := info.Size()
-		p.SourceSize += size
-		p.FileCount++
-		if info.ModTime().After(p.LastFile) {
-			p.LastFile = info.ModTime()
-		}
-		if format := AIModelFormat(name, size); format != "" {
-			p.AIModels = append(p.AIModels, model.AIModel{
-				Name:   name,
-				Path:   path,
-				Size:   size,
-				Format: format,
-			})
-			p.AIModelSize += size
-		}
-		if size > maxLanguageFileSize {
-			return nil
-		}
-		lang, ok := LanguageOf(name)
-		if !ok {
-			return nil
-		}
-		l := languages[lang]
-		if l == nil {
-			l = &model.Language{Name: lang, Color: enry.GetColor(lang)}
-			languages[lang] = l
-		}
-		l.Files++
-		l.Size += size
-		return nil
-	})
+	}
+
+	if len(dirStamps) > 0 {
+		p.DirStamps = dirStamps
+	}
 
 	list := make([]model.Language, 0, len(languages))
 	for _, l := range languages {
@@ -250,6 +363,9 @@ func Measure(dir string, opts model.ScanOptions) model.Project {
 	p.IsWorktree = git.IsWorktree
 	p.WorktreeMain = git.WorktreeMain
 	p.GitEmail = git.Email
+	if git.HasGit {
+		p.GitStamp = gitx.QuickStamp(dir)
+	}
 	p.Name = filepath.Base(dir)
 	p.NameSource = "folder"
 	if git.Repo != "" {
@@ -257,12 +373,12 @@ func Measure(dir string, opts model.ScanOptions) model.Project {
 		p.NameSource = "git"
 	}
 
-	stack := DetectStack(dir)
-	p.Ecosystem = stack.Ecosystem
-	p.Stack = stack.Stack
-	p.Manifests = stack.Manifests
-	p.Dependencies = stack.Dependencies
-	p.EnvFiles = findEnvFiles(dir)
+	stackInfo := DetectStack(dir)
+	p.Ecosystem = stackInfo.Ecosystem
+	p.Stack = stackInfo.Stack
+	p.Manifests = stackInfo.Manifests
+	p.Dependencies = stackInfo.Dependencies
+	p.EnvFiles = findEnvFilesFromEntries(rootEntries)
 
 	// A project that holds the weights of a model says so in its stack.
 	if len(p.AIModels) > 0 {
@@ -271,7 +387,9 @@ func Measure(dir string, opts model.ScanOptions) model.Project {
 	}
 	p.Stack = model.Dedupe(p.Stack)
 
-	p.ReadmeName, p.Readme, p.ReadmeTitle = ReadReadme(dir)
+	// Only peek the first 4 KB of README during scan to extract its title;
+	// the full README body is loaded lazily when the user opens the README tab.
+	p.ReadmeName, p.ReadmeTitle = ReadReadmeHeaderFromEntries(dir, rootEntries)
 
 	if info, err := os.Stat(dir); err == nil {
 		p.Modified = info.ModTime()
@@ -281,26 +399,82 @@ func Measure(dir string, opts model.ScanOptions) model.Project {
 	p.DepGroups = sortGroups(groups)
 
 	if opts.IncludeGoCache {
-		p.GoCacheSize = GoModuleCacheSize(dir)
+		p.GoCacheSize = GoModuleCacheSizeCached(dir, goMemo)
 	}
 	return p
 }
 
-// ReadReadme reads the README of the project at dir.
-func ReadReadme(dir string) (name, content, title string) {
-	candidates := []string{
-		"README.md", "readme.md", "Readme.md", "README.MD", "README.markdown",
-		"README.rst", "README.txt", "README", "README.html",
+var readmeCandidates = []string{
+	"README.md", "readme.md", "Readme.md", "README.MD", "README.markdown",
+	"README.rst", "README.txt", "README", "README.html",
+}
+
+// ReadReadmeHeaderFromEntries finds the README using already-read root entries
+// and reads at most 4 KB to extract its first heading.
+func ReadReadmeHeaderFromEntries(dir string, entries []os.DirEntry) (name, title string) {
+	if len(entries) == 0 {
+		return ReadReadmeHeader(dir)
 	}
-	for _, n := range candidates {
+	files := make(map[string]bool, len(entries))
+	for _, e := range entries {
+		if !e.IsDir() {
+			files[e.Name()] = true
+		}
+	}
+	for _, n := range readmeCandidates {
+		if files[n] {
+			return n, readReadmeTitlePeek(filepath.Join(dir, n))
+		}
+	}
+	for _, e := range entries {
+		if e.IsDir() {
+			continue
+		}
+		lower := strings.ToLower(e.Name())
+		if !strings.HasPrefix(lower, "readme") {
+			continue
+		}
+		switch filepath.Ext(lower) {
+		case ".md", ".markdown", ".rst", ".txt":
+			return e.Name(), readReadmeTitlePeek(filepath.Join(dir, e.Name()))
+		}
+	}
+	return "", ""
+}
+
+// ReadReadmeHeader extracts the README filename and first heading by peeking
+// at most 4 KB of the file.
+func ReadReadmeHeader(dir string) (name, title string) {
+	entries, err := readDirUnsorted(dir)
+	if err != nil {
+		return "", ""
+	}
+	return ReadReadmeHeaderFromEntries(dir, entries)
+}
+
+func readReadmeTitlePeek(path string) string {
+	f, err := os.Open(path)
+	if err != nil {
+		return ""
+	}
+	defer func() { _ = f.Close() }()
+	buf := make([]byte, maxReadmeHeaderSize)
+	n, _ := io.ReadFull(f, buf)
+	if n == 0 {
+		return ""
+	}
+	return readmeTitle(trimValidUTF8(buf[:n]))
+}
+
+// ReadReadme reads the README of the project at dir when requested on demand.
+func ReadReadme(dir string) (name, content, title string) {
+	for _, n := range readmeCandidates {
 		data, err := os.ReadFile(filepath.Join(dir, n))
 		if err != nil {
 			continue
 		}
 		return n, trimBytes(data), readmeTitle(string(data))
 	}
-	// Any other file that starts with README and ends with an extension the
-	// app can show.
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return "", "", ""
@@ -336,17 +510,37 @@ func readmeTitle(text string) string {
 	return ""
 }
 
-// trimBytes keeps a file within the size the app reads.
+// trimBytes keeps a file within the size the app reads and guarantees valid UTF-8.
 func trimBytes(data []byte) string {
 	if len(data) > maxReadmeSize {
 		data = data[:maxReadmeSize]
 	}
-	return string(data)
+	return trimValidUTF8(data)
+}
+
+// trimValidUTF8 strips any partial multi-byte UTF-8 sequence at the end of a
+// truncated slice and replaces remaining invalid bytes so JSON v2 never rejects it.
+func trimValidUTF8(data []byte) string {
+	for len(data) > 0 && !utf8.Valid(data) {
+		r, size := utf8.DecodeLastRune(data)
+		if r == utf8.RuneError && size == 1 {
+			data = data[:len(data)-1]
+			continue
+		}
+		break
+	}
+	return model.CleanUTF8(string(data))
 }
 
 // GoModuleCacheSize measures how much of the shared Go module cache the
 // dependencies of the project at dir take.
 func GoModuleCacheSize(dir string) int64 {
+	return GoModuleCacheSizeCached(dir, nil)
+}
+
+// GoModuleCacheSizeCached measures Go module cache usage while optionally
+// memoizing per-module @v zip sizes in memo across multiple projects in a scan.
+func GoModuleCacheSizeCached(dir string, memo *sync.Map) int64 {
 	data, err := os.ReadFile(filepath.Join(dir, "go.mod"))
 	if err != nil {
 		return 0
@@ -357,19 +551,29 @@ func GoModuleCacheSize(dir string) int64 {
 	}
 	var total int64
 	for _, m := range goModPaths(data) {
-		dir := filepath.Join(root, "cache", "download", filepath.FromSlash(escapeModulePath(m)), "@v")
-		entries, err := os.ReadDir(dir)
-		if err != nil {
-			continue
-		}
-		for _, e := range entries {
-			if e.IsDir() || !strings.HasSuffix(e.Name(), ".zip") {
+		if memo != nil {
+			if cached, ok := memo.Load(m); ok {
+				total += cached.(int64)
 				continue
 			}
-			if info, err := e.Info(); err == nil {
-				total += info.Size()
+		}
+		var modTotal int64
+		modDir := filepath.Join(root, "cache", "download", filepath.FromSlash(escapeModulePath(m)), "@v")
+		entries, err := readDirUnsorted(modDir)
+		if err == nil {
+			for _, e := range entries {
+				if e.IsDir() || !strings.HasSuffix(e.Name(), ".zip") {
+					continue
+				}
+				if info, err := e.Info(); err == nil {
+					modTotal += info.Size()
+				}
 			}
 		}
+		if memo != nil {
+			memo.Store(m, modTotal)
+		}
+		total += modTotal
 	}
 	return total
 }
@@ -447,10 +651,14 @@ func sortGroups(groups map[string]*model.DepGroup) []model.DepGroup {
 // findEnvFiles lists local environment files in the project root (such as .env
 // or .env.local), skipping template/example files that do not hold secrets.
 func findEnvFiles(dir string) []string {
-	entries, err := os.ReadDir(dir)
+	entries, err := readDirUnsorted(dir)
 	if err != nil {
 		return nil
 	}
+	return findEnvFilesFromEntries(entries)
+}
+
+func findEnvFilesFromEntries(entries []os.DirEntry) []string {
 	var out []string
 	for _, e := range entries {
 		if e.IsDir() {

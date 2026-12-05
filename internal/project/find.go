@@ -1,7 +1,6 @@
 package project
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -70,15 +69,15 @@ func FindWithExcludes(root string, maxDepth int, includeHidden bool, excludes []
 	walk = func(dir string, depth int) {
 		visited++
 		report()
-		if ok, _ := isProjectDir(dir); ok {
+		entries, err := readDirUnsorted(dir)
+		if err != nil {
+			return
+		}
+		if hasProjectMarker(entries) {
 			found = append(found, dir)
 			return
 		}
 		if depth >= maxDepth {
-			return
-		}
-		entries, err := os.ReadDir(dir)
-		if err != nil {
 			return
 		}
 		for _, e := range entries {

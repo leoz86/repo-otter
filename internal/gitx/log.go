@@ -114,21 +114,10 @@ type errStop struct{}
 
 func (errStop) Error() string { return "stop" }
 
-// collectCommits puts the commits a reference reaches into a set.
+// collectCommits puts the commits a reference reaches into a set using a
+// visited-pruned BFS so shared ancestors are never re-expanded.
 func collectCommits(repo *git.Repository, from plumbing.Hash, into map[plumbing.Hash]bool, limit int) {
-	iter, err := repo.Log(&git.LogOptions{From: from})
-	if err != nil {
-		return
-	}
-	count := 0
-	_ = iter.ForEach(func(commit *object.Commit) error {
-		into[commit.Hash] = true
-		count++
-		if count >= limit {
-			return errStop{}
-		}
-		return nil
-	})
+	collectCommitsBFS(repo, from, into, limit)
 }
 
 // countRemoteOnly tells how many commits the remote has that are not in the
