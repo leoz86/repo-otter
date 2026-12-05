@@ -1,9 +1,19 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { ChevronDown, ChevronRight, FolderOpen, HardDrive, RefreshCw } from "lucide-react";
-import type { ReclaimReport } from "../../mygo";
+import {
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Copy,
+  FolderOpen,
+  HardDrive,
+  Loader2,
+  RefreshCw,
+  Trash2,
+} from "lucide-react";
+import { RepoService, type CacheEntry, type ReclaimReport } from "../../mygo";
 import { useI18n } from "../../i18n";
 import { cacheLabel } from "../../lib/labels";
-import { formatBytes, formatDate } from "../../lib/format";
+import { errorMessage, formatBytes, formatDate } from "../../lib/format";
 import { cx } from "../../components/ui";
 
 interface Props {
@@ -22,11 +32,45 @@ export function SystemCleanupView({ report, onRunReclaim, onReveal }: Props) {
   const { t } = useI18n();
   // The group of copies that is open.
   const [open, setOpen] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [confirmCache, setConfirmCache] = useState<CacheEntry | null>(null);
+  const [trashing, setTrashing] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [trashError, setTrashError] = useState<string | null>(null);
 
   // The report is made when the view opens, if it is not there yet.
   useEffect(() => {
     if (!report) onRunReclaim();
   }, [report, onRunReclaim]);
+
+  const copyCommand = async (cache: CacheEntry) => {
+    if (!cache.cleanCommand) return;
+    await navigator.clipboard.writeText(cache.cleanCommand);
+    setCopiedKey(cache.key);
+    setTimeout(() => setCopiedKey((cur) => (cur === cache.key ? null : cur)), 1600);
+  };
+
+  const confirmTrashCache = async () => {
+    if (!confirmCache) return;
+    setTrashing(true);
+    setTrashError(null);
+    setNotice(null);
+    try {
+      const res = await RepoService.trashCache(confirmCache.key);
+      setConfirmCache(null);
+      setNotice(
+        t("reclaimTrashDone", {
+          count: res.trashed?.length ?? 0,
+          size: formatBytes(res.freed),
+        }),
+      );
+      onRunReclaim();
+    } catch (e) {
+      setTrashError(errorMessage(e));
+    } finally {
+      setTrashing(false);
+    }
+  };
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -50,6 +94,17 @@ export function SystemCleanupView({ report, onRunReclaim, onReveal }: Props) {
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+        {notice && (
+          <div className="mb-3 rounded-lg border border-positive/30 bg-positive/10 px-3 py-2 text-[12px] text-positive">
+            {notice}
+          </div>
+        )}
+        {trashError && (
+          <div className="mb-3 rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-[12px] text-danger">
+            {trashError}
+          </div>
+        )}
+
         {report && (
           <div className="space-y-4">
             {/* The whole of it in one line. */}
@@ -141,7 +196,7 @@ export function SystemCleanupView({ report, onRunReclaim, onReveal }: Props) {
               )}
             </Section>
 
-            {/* The caches of the machine. */}
+            {/* The caches of the machine (yellow-light: reveal + official CLI command + trash for ephemeral caches). */}
             <Section title={t("cleanupCaches")} hint={t("cleanupCacheHint")}>
               {report.caches.length === 0 ? (
                 <Empty text={t("reclaimNoCaches")} />
@@ -149,20 +204,68 @@ export function SystemCleanupView({ report, onRunReclaim, onReveal }: Props) {
                 report.caches.map((cache) => (
                   <div
                     key={cache.key}
-                    className="flex items-center gap-2 border-b border-line py-1.5 last:border-b-0"
+                    className="flex items-center gap-2 border-b border-line py-2 last:border-b-0"
                   >
-                    <span className="min-w-0 flex-1 truncate text-[12px] text-ink">
-                      {cacheLabel(cache.key, t)}
-                    </span>
-                    <span
-                      className="min-w-0 max-w-[45%] truncate text-[11px] text-faint"
-                      title={cache.path}
-                    >
-                      {cache.path}
-                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="truncate text-[12px] font-medium text-ink">
+                          {cacheLabel(cache.key, t)}
+                        </span>
+                        <span
+                          className="min-w-0 truncate font-mono text-[11px] text-faint"
+                          title={cache.path}
+                        >
+                          {cache.path}
+                        </span>
+                      </div>
+                      {cache.cleanCommand && (
+                        <div className="mt-0.5 truncate font-mono text-[10px] text-muted">
+                          $ {cache.cleanCommand}
+                        </div>
+                      )}
+                    </div>
                     <span className="shrink-0 text-[12px] tabular-nums text-muted">
                       {formatBytes(cache.size)}
                     </span>
+                    {cache.cleanCommand && (
+                      <button
+                        type="button"
+                        onClick={() => void copyCommand(cache)}
+                        title={`${t("cleanupCopyCmd")}: ${cache.cleanCommand}`}
+                        className="flex shrink-0 items-center gap-1 rounded-md border border-line px-2 py-1 text-[11px] text-muted transition hover:text-ink"
+                      >
+                        {copiedKey === cache.key ? (
+                          <>
+                            <Check size={11} className="text-positive" />
+                            <span className="text-positive">{t("cleanupCmdCopied")}</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy size={11} />
+                            <span>{t("cleanupCopyCmd")}</span>
+                          </>
+                        )}
+                      </button>
+                    )}
+                    {cache.canTrash && (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmCache(cache)}
+                        title={t("cleanupTrashCache")}
+                        className="flex shrink-0 items-center gap-1 rounded-md border border-line px-2 py-1 text-[11px] text-muted transition hover:border-accent hover:text-accent"
+                      >
+                        <Trash2 size={11} />
+                        <span>{t("cleanupTrashCache")}</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => onReveal(cache.path)}
+                      className="shrink-0 rounded p-1 text-faint transition hover:bg-elevated hover:text-ink"
+                      title={t("reclaimReveal")}
+                    >
+                      <FolderOpen size={13} />
+                    </button>
                   </div>
                 ))
               )}
@@ -170,6 +273,53 @@ export function SystemCleanupView({ report, onRunReclaim, onReveal }: Props) {
           </div>
         )}
       </div>
+
+      {confirmCache && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-6">
+          <div className="w-[420px] rounded-xl border border-line bg-panel p-5 shadow-2xl">
+            <h3 className="text-[14px] font-semibold text-ink">
+              {t("reclaimConfirmTitle")}
+            </h3>
+            <p className="mt-1.5 text-[12px] leading-5 text-muted">
+              {t("cleanupTrashCacheConfirm", {
+                name: cacheLabel(confirmCache.key, t),
+                size: formatBytes(confirmCache.size),
+              })}
+            </p>
+            <div className="mt-2 truncate rounded-lg border border-line bg-elevated px-2.5 py-1.5 font-mono text-[11px] text-faint">
+              {confirmCache.path}
+            </div>
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={trashing}
+                onClick={() => setConfirmCache(null)}
+                className="rounded-lg border border-line px-3 py-1.5 text-[12px] text-muted transition hover:text-ink"
+              >
+                {t("cancel")}
+              </button>
+              <button
+                type="button"
+                disabled={trashing}
+                onClick={() => void confirmTrashCache()}
+                className="flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-[12px] font-medium text-white transition hover:opacity-90 disabled:opacity-60"
+              >
+                {trashing ? (
+                  <>
+                    <Loader2 size={12} className="animate-spin" />
+                    {t("reclaimTrashing")}
+                  </>
+                ) : (
+                  <>
+                    <Trash2 size={12} />
+                    {t("reclaimConfirmBtn")}
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

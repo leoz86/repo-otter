@@ -5,6 +5,7 @@ import {
   Folder,
   FolderOpen,
   FolderPlus,
+  FolderX,
   Layers,
   PanelLeftClose,
   PanelLeftOpen,
@@ -122,6 +123,8 @@ interface Props {
   onRemoveRoot: (root: Root) => void;
   /** onScanRoot scans one directory, and not the others. */
   onScanRoot: (root: Root) => void;
+  /** onConfigureExcludes opens the exclude patterns editor for a root. */
+  onConfigureExcludes: (root: Root) => void;
   /** onNewTag opens the editor for a new label. */
   onNewTag: () => void;
   /** onEditTag opens the editor for a label that is already there. */
@@ -152,6 +155,7 @@ export function Sidebar({
   onAddRoot,
   onRemoveRoot,
   onScanRoot,
+  onConfigureExcludes,
   onNewTag,
   onEditTag,
   onDeleteTag,
@@ -296,12 +300,16 @@ export function Sidebar({
                       {roots.map((root) => {
                         const summary = summaryByPath.get(root.path);
                         const active = scope === root.path;
+                        const excludeNote =
+                          root.excludes && root.excludes.length > 0
+                            ? `\n${t("rootExcludesCount", { count: root.excludes.length })}`
+                            : "";
                         const tooltip = summary
                           ? `${root.path}\n${t("folderScanned", {
                               count: summary.projects,
                               when: formatDate(summary.scannedAt, t),
-                            })}`
-                          : root.path;
+                            })}${excludeNote}`
+                          : `${root.path}${excludeNote}`;
 
                         return (
                           <div
@@ -369,6 +377,21 @@ export function Sidebar({
                                 onClick={() => onScanRoot(root)}
                               >
                                 <RefreshCw size={12} />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={scanning}
+                                className={cx(
+                                  "rounded p-1 transition disabled:opacity-40",
+                                  root.excludes && root.excludes.length > 0
+                                    ? "text-accent hover:text-ink"
+                                    : "text-faint hover:text-ink",
+                                )}
+                                title={t("rootExcludes")}
+                                aria-label={t("rootExcludes")}
+                                onClick={() => onConfigureExcludes(root)}
+                              >
+                                <FolderX size={12} />
                               </button>
                               <button
                                 type="button"

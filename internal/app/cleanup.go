@@ -19,10 +19,14 @@ import (
 
 // The phases a reclaim report goes through.
 const (
-	phaseFiles  = "files"
-	phaseCaches = "caches"
-	phaseGit    = "git"
+	phaseFiles     = "files"
+	phaseCaches    = "caches"
+	phaseGit       = "git"
+	phaseCleanable = "cleanable"
 )
+
+// trashItem moves a file or directory to the system trash. Overridden in tests.
+var trashItem = mygo.Shell.TrashItem
 
 // ReclaimProgressEvent is sent while a reclaim report is made.
 var ReclaimProgressEvent = mygo.NewEvent[model.ReclaimProgress]("reclaimProgress")
@@ -30,29 +34,31 @@ var ReclaimProgressEvent = mygo.NewEvent[model.ReclaimProgress]("reclaimProgress
 // cacheDir is one of the caches of the machine, with the places it may be
 // in. The first one that is there is the one that is shown.
 type cacheDir struct {
-	key   string
-	paths []string
+	key          string
+	paths        []string
+	cleanCommand string
+	canTrash     bool
 }
 
 // cacheDirs are the caches that grow without a say, and that can be taken
 // away without losing anything: they are all downloaded again when they
 // are needed.
 var cacheDirs = []cacheDir{
-	{key: "npm", paths: []string{"~/.npm"}},
-	{key: "yarn", paths: []string{"~/.cache/yarn", "~/Library/Caches/Yarn"}},
-	{key: "pnpm", paths: []string{"~/.pnpm-store", "~/.local/share/pnpm/store"}},
-	{key: "bun", paths: []string{"~/.bun/install/cache"}},
-	{key: "pip", paths: []string{"~/.cache/pip", "~/Library/Caches/pip"}},
-	{key: "uv", paths: []string{"~/.cache/uv"}},
-	{key: "go", paths: []string{"~/go/pkg/mod"}},
+	{key: "npm", paths: []string{"~/.npm"}, cleanCommand: "npm cache clean --force"},
+	{key: "yarn", paths: []string{"~/.cache/yarn", "~/Library/Caches/Yarn"}, cleanCommand: "yarn cache clean"},
+	{key: "pnpm", paths: []string{"~/.pnpm-store", "~/.local/share/pnpm/store"}, cleanCommand: "pnpm store prune"},
+	{key: "bun", paths: []string{"~/.bun/install/cache"}, cleanCommand: "bun pm cache rm"},
+	{key: "pip", paths: []string{"~/.cache/pip", "~/Library/Caches/pip"}, cleanCommand: "pip cache purge"},
+	{key: "uv", paths: []string{"~/.cache/uv"}, cleanCommand: "uv cache clean"},
+	{key: "go", paths: []string{"~/go/pkg/mod"}, cleanCommand: "go clean -modcache"},
 	{key: "gradle", paths: []string{"~/.gradle/caches"}},
 	{key: "maven", paths: []string{"~/.m2/repository"}},
-	{key: "cargo", paths: []string{"~/.cargo/registry"}},
-	{key: "nuget", paths: []string{"~/.nuget/packages"}},
-	{key: "composer", paths: []string{"~/.composer/cache"}},
-	{key: "cocoapods", paths: []string{"~/Library/Caches/CocoaPods"}},
-	{key: "xcode", paths: []string{"~/Library/Developer/Xcode/DerivedData"}},
-	{key: "homebrew", paths: []string{"~/Library/Caches/Homebrew"}},
+	{key: "cargo", paths: []string{"~/.cargo/registry"}, cleanCommand: "cargo cache -a"},
+	{key: "nuget", paths: []string{"~/.nuget/packages"}, cleanCommand: "dotnet nuget locals all --clear"},
+	{key: "composer", paths: []string{"~/.composer/cache"}, cleanCommand: "composer clear-cache"},
+	{key: "cocoapods", paths: []string{"~/Library/Caches/CocoaPods"}, cleanCommand: "pod cache clean --all"},
+	{key: "xcode", paths: []string{"~/Library/Developer/Xcode/DerivedData"}, canTrash: true},
+	{key: "homebrew", paths: []string{"~/Library/Caches/Homebrew"}, cleanCommand: "brew cleanup -s"},
 }
 
 // Reclaim works out what can be taken back: the projects that are in more
@@ -106,8 +112,18 @@ func (s *RepoService) Reclaim(ctx context.Context, opts model.ReclaimOptions) (m
 	}
 
 	// The projects that have not been touched for a long time.
-	stale, canceled := s.findStale(ctx, id, projects, opts.StaleDays, start)
+	stale, staleDaysMap, canceled := s.findStale(ctx, id, projects, opts.StaleDays, start)
 	report.Stale = stale
+	if canceled {
+		report.Canceled = true
+	}
+
+	// Regeneratable dependency/build/cache directories inside projects.
+	cleanable, canceled := s.findCleanable(ctx, id, projects, staleDaysMap, opts.StaleDays, start)
+	report.Cleanable = cleanable
+	for _, item := range cleanable {
+		report.CleanableSize += item.Size
+	}
 	if canceled {
 		report.Canceled = true
 	}
@@ -171,6 +187,11 @@ func findDuplicates(projects []rootProject) []model.DuplicateGroup {
 
 	for _, item := range projects {
 		p := item.project
+		// Linked git worktrees intentionally share the same remote as their
+		// main repository and are not duplicate clones.
+		if p.IsWorktree {
+			continue
+		}
 		key := duplicateKey(p)
 		if key == "" {
 			continue
@@ -348,8 +369,10 @@ func (s *RepoService) findCaches(ctx context.Context, id int64, start time.Time)
 		return nil, false
 	}
 	type target struct {
-		key   string
-		paths []string
+		key          string
+		paths        []string
+		cleanCommand string
+		canTrash     bool
 	}
 	targets := make([]target, 0, len(cacheDirs))
 	for _, cache := range cacheDirs {
@@ -365,7 +388,12 @@ func (s *RepoService) findCaches(ctx context.Context, id int64, start time.Time)
 		for _, path := range paths {
 			expanded = append(expanded, expandHome(path, home))
 		}
-		targets = append(targets, target{key: cache.key, paths: expanded})
+		targets = append(targets, target{
+			key:          cache.key,
+			paths:        expanded,
+			cleanCommand: cache.cleanCommand,
+			canTrash:     cache.canTrash,
+		})
 	}
 
 	var mu sync.Mutex
@@ -386,7 +414,11 @@ func (s *RepoService) findCaches(ctx context.Context, id int64, start time.Time)
 			if ctx.Err() != nil {
 				return
 			}
-			entry := model.CacheEntry{Key: item.key}
+			entry := model.CacheEntry{
+				Key:          item.key,
+				CleanCommand: item.cleanCommand,
+				CanTrash:     item.canTrash,
+			}
 			for _, path := range item.paths {
 				info, err := os.Stat(path)
 				if err != nil || !info.IsDir() {
@@ -445,11 +477,14 @@ func expandHome(path, home string) string {
 }
 
 // findStale works out which projects have not been touched for a long time.
+// It also returns a map of project path -> days since last touch so cleanable
+// directories can be tagged with project staleness.
 func (s *RepoService) findStale(ctx context.Context, id int64, projects []rootProject,
-	staleDays int, start time.Time) ([]model.StaleProject, bool) {
+	staleDays int, start time.Time) ([]model.StaleProject, map[string]int, bool) {
 
+	daysByPath := make(map[string]int, len(projects))
 	if len(projects) == 0 {
-		return nil, false
+		return nil, daysByPath, false
 	}
 	var mu sync.Mutex
 	var out []model.StaleProject
@@ -493,20 +528,20 @@ func (s *RepoService) findStale(ctx context.Context, id int64, projects []rootPr
 				return
 			}
 			days := int(time.Since(last).Hours() / 24)
-			if days < staleDays {
-				return
-			}
 			mu.Lock()
-			out = append(out, model.StaleProject{
-				Path:       project.Path,
-				Name:       project.Name,
-				Size:       project.TotalSize,
-				Root:       entry.root,
-				Remote:     project.Remote,
-				LastCommit: last,
-				Days:       days,
-				Local:      project.Remote == "",
-			})
+			daysByPath[project.Path] = days
+			if days >= staleDays {
+				out = append(out, model.StaleProject{
+					Path:       project.Path,
+					Name:       project.Name,
+					Size:       project.TotalSize,
+					Root:       entry.root,
+					Remote:     project.Remote,
+					LastCommit: last,
+					Days:       days,
+					Local:      project.Remote == "",
+				})
+			}
 			mu.Unlock()
 		}(item)
 	}
@@ -521,5 +556,178 @@ func (s *RepoService) findStale(ctx context.Context, id int64, projects []rootPr
 		}
 		return out[i].Name < out[j].Name
 	})
-	return out, canceled
+	return out, daysByPath, canceled
+}
+
+// findCleanable discovers safe regeneratable dependency/build/cache directories
+// across all scanned projects.
+func (s *RepoService) findCleanable(ctx context.Context, id int64, projects []rootProject,
+	daysByPath map[string]int, staleDays int, start time.Time) ([]model.CleanableDir, bool) {
+
+	if len(projects) == 0 {
+		return nil, false
+	}
+	var mu sync.Mutex
+	var all []model.CleanableDir
+	done := 0
+	canceled := false
+
+	workers := workerCount()
+	slots := make(chan struct{}, workers)
+	var wg sync.WaitGroup
+
+	for _, item := range projects {
+		if ctx.Err() != nil {
+			canceled = true
+			break
+		}
+		wg.Add(1)
+		go func(entry rootProject) {
+			defer wg.Done()
+			slots <- struct{}{}
+			defer func() { <-slots }()
+			if ctx.Err() != nil {
+				return
+			}
+			p := entry.project
+			dirs := project.FindCleanableDirs(p.Path)
+			days := daysByPath[p.Path]
+			for i := range dirs {
+				dirs[i].ProjectName = p.Name
+				dirs[i].Root = entry.root
+				dirs[i].Days = days
+				dirs[i].Stale = days >= staleDays
+			}
+			mu.Lock()
+			all = append(all, dirs...)
+			done++
+			mu.Unlock()
+			s.reportReclaim(id, model.ReclaimProgress{
+				Phase:   phaseCleanable,
+				Done:    done,
+				Total:   len(projects),
+				Current: p.Name,
+				Elapsed: time.Since(start).Milliseconds(),
+			})
+		}(item)
+	}
+	wg.Wait()
+
+	if ctx.Err() != nil {
+		canceled = true
+	}
+	sort.Slice(all, func(i, j int) bool {
+		if all[i].Size != all[j].Size {
+			return all[i].Size > all[j].Size
+		}
+		return all[i].Path < all[j].Path
+	})
+	return all, canceled
+}
+
+// TrashCleanableDirs safely validates and moves the selected dependency, build,
+// or cache directories to the system trash. It never deletes permanently and
+// re-checks whitelist rules and git tracked files before touching disk.
+func (s *RepoService) TrashCleanableDirs(paths []string) (model.TrashResult, error) {
+	if err := s.setup(); err != nil {
+		return model.TrashResult{}, err
+	}
+	projects := s.projectsByRoot()
+	var result model.TrashResult
+	affected := map[string]bool{}
+
+	for _, raw := range model.Dedupe(paths) {
+		target := filepath.Clean(raw)
+		owner, ok := findOwningProject(target, projects)
+		if !ok {
+			result.Failed = append(result.Failed, model.TrashItemError{
+				Path:   target,
+				Reason: "目标路径不在已扫描的项目目录内",
+			})
+			continue
+		}
+		if err := project.ValidateCleanableTarget(owner.project.Path, target); err != nil {
+			result.Failed = append(result.Failed, model.TrashItemError{
+				Path:   target,
+				Reason: err.Error(),
+			})
+			continue
+		}
+		size := project.MeasureDirSize(target)
+		if err := trashItem(target); err != nil {
+			result.Failed = append(result.Failed, model.TrashItemError{
+				Path:   target,
+				Reason: err.Error(),
+			})
+			continue
+		}
+		result.Trashed = append(result.Trashed, target)
+		result.Freed += size
+		affected[owner.project.Path] = true
+	}
+
+	// Re-measure affected projects so cached sizes stay accurate.
+	for projPath := range affected {
+		_, _ = s.RefreshProject(projPath)
+	}
+	return result, nil
+}
+
+// TrashCache moves a whitelisted ephemeral system cache (such as Xcode
+// DerivedData) to the system trash. Caches without CanTrash are rejected.
+func (s *RepoService) TrashCache(key string) (model.TrashResult, error) {
+	if err := s.setup(); err != nil {
+		return model.TrashResult{}, err
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return model.TrashResult{}, err
+	}
+	var spec *cacheDir
+	for i := range cacheDirs {
+		if cacheDirs[i].key == key {
+			spec = &cacheDirs[i]
+			break
+		}
+	}
+	if spec == nil || !spec.canTrash {
+		return model.TrashResult{}, errNotTrashableCache
+	}
+	var result model.TrashResult
+	for _, p := range spec.paths {
+		full := expandHome(p, home)
+		info, err := os.Lstat(full)
+		if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+			continue
+		}
+		size := project.MeasureDirSize(full)
+		if err := trashItem(full); err != nil {
+			result.Failed = append(result.Failed, model.TrashItemError{
+				Path:   full,
+				Reason: err.Error(),
+			})
+			continue
+		}
+		result.Trashed = append(result.Trashed, full)
+		result.Freed += size
+	}
+	return result, nil
+}
+
+// findOwningProject locates the most specific scanned project containing target.
+func findOwningProject(target string, projects []rootProject) (rootProject, bool) {
+	var best rootProject
+	found := false
+	for _, item := range projects {
+		projPath := filepath.Clean(item.project.Path)
+		rel, err := filepath.Rel(projPath, target)
+		if err != nil || rel == "." || rel == "" || strings.HasPrefix(rel, "..") {
+			continue
+		}
+		if !found || len(projPath) > len(best.project.Path) {
+			best = item
+			found = true
+		}
+	}
+	return best, found
 }

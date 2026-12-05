@@ -36,8 +36,11 @@ import { ScanStatus } from "../features/scan/ScanStatus";
 import { TagRulesModal } from "../features/tags/TagRulesModal";
 import { TagEditorModal } from "../features/tags/TagEditorModal";
 import { RemoveFolderModal } from "../features/scan/ConfirmModal";
+import { ExcludesModal } from "../features/scan/ExcludesModal";
+import { CommandPalette } from "../features/search/CommandPalette";
 import { underDir } from "../lib/paths";
 import { mergeScan } from "../lib/scan";
+import { matchesProjectQuery } from "../lib/search";
 import { I18nProvider, type Theme } from "../i18n";
 import { translate, type Lang, type MessageKey } from "../lib/i18n";
 import { errorMessage } from "../lib/format";
@@ -71,6 +74,10 @@ export default function App() {
   const [pendingRoot, setPendingRoot] = useState<Root | null>(null);
   // The directory that is about to be removed and waits to be confirmed.
   const [removingRoot, setRemovingRoot] = useState<Root | null>(null);
+  // The directory whose exclude patterns are being edited.
+  const [excludingRoot, setExcludingRoot] = useState<Root | null>(null);
+  // Whether the Cmd/Ctrl+K command palette is open.
+  const [paletteOpen, setPaletteOpen] = useState(false);
   // The scan that runs, so that an old one does not report on the new one.
   const scanSeq = useRef(0);
   // The directory that is being scanned, or none when every directory is
@@ -91,6 +98,8 @@ export default function App() {
     maxDepth: 4,
     sidebar: true,
     version: "0.1.0",
+    defaultEditor: "",
+    defaultTerminal: "",
   });
   const [options, setOptions] = useState<ScanOptions>({
     root: "",
@@ -210,6 +219,77 @@ export default function App() {
   const reloadProjects = useCallback(async () => {
     try {
       setProjects(await RepoService.cachedProjects());
+    } catch (e) {
+      setError(message(e));
+    }
+  }, []);
+
+  const reloadAll = useCallback(async () => {
+    try {
+      const [roots, tags, rules, cached, summaries, nextSettings] = await Promise.all([
+        RepoService.roots(),
+        RepoService.tags(),
+        RepoService.tagRules(),
+        RepoService.cachedProjects(),
+        RepoService.scanSummaries(),
+        RepoService.settings(),
+      ]);
+      setRoots(roots);
+      setTags(tags);
+      setRules(rules);
+      setProjects(cached);
+      setSummaries(summaries);
+      setSettings(nextSettings);
+    } catch (e) {
+      setError(message(e));
+    }
+  }, []);
+
+  const refreshProject = useCallback(async (path: string) => {
+    try {
+      const updated = await RepoService.refreshProject(path);
+      setProjects((current) =>
+        current.map((p) => (p.path === path ? updated : p)),
+      );
+      setSummaries(await RepoService.scanSummaries());
+    } catch (e) {
+      setError(message(e));
+    }
+  }, []);
+
+  const openInDefault = useCallback(
+    async (path: string, kind: "editor" | "terminal") => {
+      try {
+        await RepoService.openInDefault(path, kind);
+        await reloadProjects();
+      } catch (e) {
+        setError(message(e));
+      }
+    },
+    [reloadProjects],
+  );
+
+  const setDefaultOpener = useCallback(
+    async (kind: "editor" | "terminal", id: string) => {
+      try {
+        await RepoService.setDefaultOpener(kind, id);
+        setSettings((prev) =>
+          kind === "terminal"
+            ? { ...prev, defaultTerminal: id }
+            : { ...prev, defaultEditor: id },
+        );
+      } catch (e) {
+        setError(message(e));
+      }
+    },
+    [],
+  );
+
+  const saveRootExcludes = useCallback(async (rootPath: string, patterns: string[]) => {
+    setExcludingRoot(null);
+    try {
+      await RepoService.setRootExcludes(rootPath, patterns);
+      setRoots(await RepoService.roots());
     } catch (e) {
       setError(message(e));
     }
@@ -514,18 +594,9 @@ export default function App() {
   }, [scoped]);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
     let list = scoped;
-    if (q) {
-      list = list.filter(
-        (p) =>
-          p.name.toLowerCase().includes(q) ||
-          p.path.toLowerCase().includes(q) ||
-          p.ecosystem.toLowerCase().includes(q) ||
-          p.stack.some((s) => s.toLowerCase().includes(q)) ||
-          p.tags.some((tag) => tag.toLowerCase().includes(q)) ||
-          p.note.toLowerCase().includes(q),
-      );
+    if (query.trim()) {
+      list = list.filter((p) => matchesProjectQuery(p, query));
     }
     if (projectView === "attention") {
       list = list.filter(
@@ -565,10 +636,32 @@ export default function App() {
     [projects],
   );
 
-  // The escape key stops the scan, or closes the drawer.
+  // Global keyboard shortcuts:
+  // - Cmd/Ctrl+K toggles the quick-jump command palette (no system conflict;
+  //   conflicting system shortcuts like Cmd+C/Cmd+F/Cmd+W are never bound).
+  // - Escape stops the scan, closes the palette, or closes the detail drawer.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if (event.isComposing) return;
+      if (
+        (event.metaKey || event.ctrlKey) &&
+        !event.altKey &&
+        !event.shiftKey &&
+        event.key.toLowerCase() === "k"
+      ) {
+        event.preventDefault();
+        setPaletteOpen((open) => !open);
+        return;
+      }
       if (event.key !== "Escape") return;
+      if (paletteOpen) {
+        setPaletteOpen(false);
+        return;
+      }
+      if (excludingRoot) {
+        setExcludingRoot(null);
+        return;
+      }
       if (scanning) {
         cancelScan();
         return;
@@ -577,7 +670,7 @@ export default function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [selectedProject, scanning]);
+  }, [selectedProject, scanning, paletteOpen, excludingRoot, cancelScan]);
 
   return (
     <I18nProvider lang={lang} theme={theme} onLang={changeLang} onTheme={changeTheme}>
@@ -600,7 +693,31 @@ export default function App() {
         onScan={() => (scanning ? cancelScan() : void scan())}
         scanAllLabel={t2("scanAll")}
         onCancel={cancelScan}
+        onOpenPalette={() => setPaletteOpen(true)}
       />
+
+      <CommandPalette
+        open={paletteOpen}
+        projects={projects}
+        onClose={() => setPaletteOpen(false)}
+        onSelectProject={(path) => {
+          setView("list");
+          setSelected(path);
+        }}
+        onOpenEditor={(path) => void openInDefault(path, "editor")}
+        onOpenTerminal={(path) => void openInDefault(path, "terminal")}
+        onReveal={(path) => {
+          void RepoService.reveal(path).catch((e: unknown) => setError(message(e)));
+        }}
+      />
+
+      {excludingRoot && (
+        <ExcludesModal
+          root={excludingRoot}
+          onSave={(rootPath, patterns) => void saveRootExcludes(rootPath, patterns)}
+          onClose={() => setExcludingRoot(null)}
+        />
+      )}
 
       {removingRoot && (
         <RemoveFolderModal
@@ -671,6 +788,7 @@ export default function App() {
           onAddRoot={() => void addRoot()}
           onRemoveRoot={(root) => setRemovingRoot(root)}
           onScanRoot={(root) => void scan(root.path)}
+          onConfigureExcludes={(root) => setExcludingRoot(root)}
           onNewTag={() => setTagEditor({ tag: null })}
           onEditTag={(tag) => setTagEditor({ tag })}
           onDeleteTag={(name) => void deleteTag(name)}
@@ -685,7 +803,10 @@ export default function App() {
 
         <main className="flex min-w-0 flex-1">
           {view === "about" ? (
-            <AboutView version={settings.version} />
+            <AboutView
+              version={settings.version}
+              onConfigImported={() => void reloadAll()}
+            />
           ) : view === "space" ? (
             <SpaceView
               roots={roots}
@@ -698,6 +819,10 @@ export default function App() {
               }}
               report={reclaim}
               onRunReclaim={() => void runReclaim()}
+              onAfterTrash={() => {
+                void reloadProjects();
+                void runReclaim();
+              }}
             />
           ) : view === "cleanup" ? (
             <SystemCleanupView
@@ -719,6 +844,7 @@ export default function App() {
                   sort={sort}
                   onSort={setSort}
                   onSelect={setSelected}
+                  onOpenDefault={(path) => void openInDefault(path, "editor")}
                   onToggleTag={(project, tag) => void toggleProjectTag(project, tag)}
                   mode={listMode}
                   onMode={setListMode}
@@ -768,6 +894,15 @@ export default function App() {
                   onSaveNote={(path, note) => void saveNote(path, note)}
                   onTogglePin={(project) => void togglePin(project)}
                   onOpened={() => void reloadProjects()}
+                  defaultEditor={settings.defaultEditor}
+                  defaultTerminal={settings.defaultTerminal}
+                  onSetDefaultOpener={(kind, id) => void setDefaultOpener(kind, id)}
+                  onOpenTerminal={(path) => void openInDefault(path, "terminal")}
+                  onRefreshProject={refreshProject}
+                  onSearchQuery={(q) => {
+                    setView("list");
+                    setQuery(q);
+                  }}
                 />
               </div>
             </>

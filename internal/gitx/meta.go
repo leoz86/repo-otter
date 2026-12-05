@@ -13,13 +13,16 @@ import (
 
 // Info is what the scanner reads from the git directory of a project.
 type Info struct {
-	HasGit    bool
-	Remote    string
-	RemoteWeb string
-	Host      string
-	Owner     string
-	Repo      string
-	Branch    string
+	HasGit       bool
+	Remote       string
+	RemoteWeb    string
+	Host         string
+	Owner        string
+	Repo         string
+	Branch       string
+	IsWorktree   bool
+	WorktreeMain string
+	Email        string
 }
 
 // ReadInfo reads the git configuration and the current branch of the
@@ -32,6 +35,7 @@ func ReadInfo(dir string) Info {
 	if err != nil {
 		return info
 	}
+	configDir := gitPath
 	if !st.IsDir() {
 		// A worktree or a submodule keeps a file that points at the real
 		// git directory.
@@ -47,11 +51,43 @@ func ReadInfo(dir string) Info {
 		if !filepath.IsAbs(gitPath) {
 			gitPath = filepath.Join(dir, gitPath)
 		}
+		gitPath = filepath.Clean(gitPath)
+		configDir = gitPath
+
+		// Linked git worktrees store a "commondir" file pointing back to the
+		// main repository's .git directory, where config and remotes live.
+		if commonData, err := os.ReadFile(filepath.Join(gitPath, "commondir")); err == nil {
+			common := strings.TrimSpace(string(commonData))
+			if common != "" {
+				if !filepath.IsAbs(common) {
+					common = filepath.Join(gitPath, common)
+				}
+				common = filepath.Clean(common)
+				configDir = common
+				info.IsWorktree = true
+				if filepath.Base(common) == ".git" {
+					info.WorktreeMain = filepath.Dir(common)
+				} else {
+					info.WorktreeMain = common
+				}
+			}
+		}
 	}
 
-	if f, err := os.Open(filepath.Join(gitPath, "config")); err == nil {
-		info.Remote, info.Host, info.Owner, info.Repo = parseGitConfig(f)
+	if f, err := os.Open(filepath.Join(configDir, "config")); err == nil {
+		info.Remote, info.Host, info.Owner, info.Repo, info.Email = parseGitConfig(f)
 		_ = f.Close()
+	}
+	// If worktree has its own local config override (extensions.worktreeConfig),
+	// check for user.email there too.
+	if configDir != gitPath {
+		if f, err := os.Open(filepath.Join(gitPath, "config.worktree")); err == nil {
+			_, _, _, _, wtEmail := parseGitConfig(f)
+			_ = f.Close()
+			if wtEmail != "" {
+				info.Email = wtEmail
+			}
+		}
 	}
 	info.RemoteWeb = RemoteWeb(info.Remote)
 	info.Branch = readGitBranch(filepath.Join(gitPath, "HEAD"))
@@ -59,8 +95,9 @@ func ReadInfo(dir string) Info {
 	return info
 }
 
-// parseGitConfig reads the URL of the origin remote from a git config.
-func parseGitConfig(r io.Reader) (remote, host, owner, repo string) {
+// parseGitConfig reads the URL of the origin remote and local user.email from
+// a git config.
+func parseGitConfig(r io.Reader) (remote, host, owner, repo, email string) {
 	sc := bufio.NewScanner(r)
 	section := ""
 	for sc.Scan() {
@@ -76,11 +113,13 @@ func parseGitConfig(r io.Reader) (remote, host, owner, repo string) {
 		if !ok {
 			continue
 		}
-		if section != `remote "origin"` {
-			continue
+		k := strings.TrimSpace(key)
+		v := strings.TrimSpace(value)
+		if section == `remote "origin"` && strings.EqualFold(k, "url") && remote == "" {
+			remote = v
 		}
-		if strings.EqualFold(strings.TrimSpace(key), "url") && remote == "" {
-			remote = strings.TrimSpace(value)
+		if section == "user" && strings.EqualFold(k, "email") && email == "" {
+			email = v
 		}
 	}
 	host, owner, repo = SplitRemote(remote)

@@ -39,6 +39,8 @@ interface Props {
   sort: SortKey;
   onSort: (key: SortKey) => void;
   onSelect: (path: string) => void;
+  /** onOpenDefault opens the project in the user's preferred editor on double-click. */
+  onOpenDefault?: (path: string) => void;
   onToggleTag: (project: Project, tag: string) => void;
   mode: ListMode;
   onMode: (mode: ListMode) => void;
@@ -66,6 +68,7 @@ export function ProjectList({
   sort,
   onSort,
   onSelect,
+  onOpenDefault,
   onToggleTag,
   mode,
   onMode,
@@ -261,6 +264,7 @@ export function ProjectList({
                   index={start + index}
                   selected={selected === project.path}
                   onSelect={() => onSelect(project.path)}
+                  onOpenDefault={onOpenDefault ? () => onOpenDefault(project.path) : undefined}
                   tags={project.tags}
                   tagDots={<TagIcons project={project} />}
                   picking={picking}
@@ -279,6 +283,10 @@ export function ProjectList({
                   onClick={() =>
                     picking ? onTogglePick(project.path) : onSelect(project.path)
                   }
+                  onDoubleClick={() => {
+                    if (!picking) onOpenDefault?.(project.path);
+                  }}
+                  title={picking ? undefined : t("doubleClickHint")}
                   style={{ height: ROW_HEIGHT }}
                   className={cx(
                     "grid cursor-pointer grid-cols-[minmax(0,1fr)_64px] items-center gap-2 overflow-hidden border-b border-line/60 px-4 transition",
@@ -324,6 +332,14 @@ export function ProjectList({
                           className="shrink-0 text-amber-500"
                           fill="currentColor"
                         />
+                      )}
+                      {project.isWorktree && (
+                        <span
+                          className="shrink-0 rounded border border-violet-500/30 bg-violet-500/10 px-1 py-px text-[9px] font-medium text-violet-600 dark:text-violet-400"
+                          title={project.worktreeMain || t("worktreeBadge")}
+                        >
+                          {t("worktreeBadge")}
+                        </span>
                       )}
                       <Badges project={project} />
                       {project.primaryLang && (
@@ -404,6 +420,7 @@ function Card({
   index,
   selected,
   onSelect,
+  onOpenDefault,
   tagDots,
   picking,
   picked,
@@ -413,6 +430,7 @@ function Card({
   index: number;
   selected: boolean;
   onSelect: () => void;
+  onOpenDefault?: () => void;
   tags: string[];
   tagDots: React.ReactNode;
   picking: boolean;
@@ -424,6 +442,10 @@ function Card({
   return (
     <div
       onClick={picking ? onTogglePick : onSelect}
+      onDoubleClick={() => {
+        if (!picking) onOpenDefault?.();
+      }}
+      title={picking ? undefined : t("doubleClickHint")}
       style={{ height: CARD_HEIGHT - 12 }}
       className={cx(
         "flex cursor-pointer flex-col overflow-hidden rounded-xl border p-3 transition",
@@ -459,6 +481,14 @@ function Card({
         </span>
         {project.pinned && (
           <Pin size={11} className="shrink-0 text-amber-500" fill="currentColor" />
+        )}
+        {project.isWorktree && (
+          <span
+            className="shrink-0 rounded border border-violet-500/30 bg-violet-500/10 px-1 py-px text-[9px] font-medium text-violet-600 dark:text-violet-400"
+            title={project.worktreeMain || t("worktreeBadge")}
+          >
+            WT
+          </span>
         )}
         <Badges project={project} compact />
         {project.primaryLang && (

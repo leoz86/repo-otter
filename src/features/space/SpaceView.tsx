@@ -30,6 +30,7 @@ interface Props {
   /** report is what the analysis of the reclaimable space found. */
   report: ReclaimReport | null;
   onRunReclaim: () => void;
+  onAfterTrash?: () => void;
 }
 
 interface Drill {
@@ -56,6 +57,7 @@ export function SpaceView({
   onReveal,
   report,
   onRunReclaim,
+  onAfterTrash,
 }: Props) {
   const { t } = useI18n();
   // What every scanned directory holds, by its path.
@@ -299,6 +301,7 @@ export function SpaceView({
           report={report}
           scope={scope}
           onRunReclaim={onRunReclaim}
+          onAfterTrash={onAfterTrash}
           onReveal={onReveal}
         />
       ) : (

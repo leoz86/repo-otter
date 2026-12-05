@@ -99,6 +99,7 @@ func isProjectDir(dir string) (bool, []string) {
 func DetectStack(dir string) model.StackInfo {
 	info := model.StackInfo{}
 	seen := map[string]bool{}
+	seenDeps := map[string]bool{}
 	add := func(items ...string) {
 		for _, it := range items {
 			if it == "" || seen[it] {
@@ -106,6 +107,16 @@ func DetectStack(dir string) model.StackInfo {
 			}
 			seen[it] = true
 			info.Stack = append(info.Stack, it)
+		}
+	}
+	addDeps := func(items ...string) {
+		for _, it := range items {
+			it = strings.TrimSpace(it)
+			if it == "" || seenDeps[it] || len(info.Dependencies) >= 250 {
+				continue
+			}
+			seenDeps[it] = true
+			info.Dependencies = append(info.Dependencies, it)
 		}
 	}
 	mark := func(name string) {
@@ -121,69 +132,82 @@ func DetectStack(dir string) model.StackInfo {
 
 	if data, err := os.ReadFile(filepath.Join(dir, "package.json")); err == nil {
 		mark("package.json")
-		libs := parsePackageJSON(data)
+		libs, raw := parsePackageJSON(data)
 		add(libs...)
+		addDeps(raw...)
 		ecosystems["Node.js"] += len(libs)
 	}
 	if data, err := os.ReadFile(filepath.Join(dir, "go.mod")); err == nil {
 		mark("go.mod")
-		libs := parseGoMod(data)
+		libs, raw := parseGoMod(data)
 		add(libs...)
+		addDeps(raw...)
 		ecosystems["Go"] += len(libs)
 	}
 	if data, err := os.ReadFile(filepath.Join(dir, "requirements.txt")); err == nil {
 		mark("requirements.txt")
-		libs := parseRequirements(data)
+		libs, raw := parseRequirements(data)
 		add(libs...)
+		addDeps(raw...)
 		ecosystems["Python"] += len(libs)
 	}
 	if data, err := os.ReadFile(filepath.Join(dir, "pyproject.toml")); err == nil {
 		mark("pyproject.toml")
-		libs := parsePyproject(data)
+		libs, raw := parsePyproject(data)
 		add(libs...)
+		addDeps(raw...)
 		ecosystems["Python"] += len(libs)
 	}
 	if data, err := os.ReadFile(filepath.Join(dir, "Cargo.toml")); err == nil {
 		mark("Cargo.toml")
-		libs := parseCargoToml(data)
+		libs, raw := parseCargoToml(data)
 		add(libs...)
+		addDeps(raw...)
 		ecosystems["Rust"] += len(libs)
 	}
 	if data, err := os.ReadFile(filepath.Join(dir, "pom.xml")); err == nil {
 		mark("pom.xml")
-		libs := parsePomXML(data)
+		libs, raw := parsePomXML(data)
 		add(libs...)
+		addDeps(raw...)
 		ecosystems["Java"] += len(libs)
 	}
 	if data, err := os.ReadFile(filepath.Join(dir, "build.gradle")); err == nil {
 		mark("build.gradle")
-		libs := parseGradle(data)
+		libs, raw := parseGradle(data)
 		add(libs...)
+		addDeps(raw...)
 		ecosystems["Java"] += len(libs)
 	}
 	if data, err := os.ReadFile(filepath.Join(dir, "build.gradle.kts")); err == nil {
 		mark("build.gradle.kts")
-		libs := parseGradle(data)
+		libs, raw := parseGradle(data)
 		add(libs...)
+		addDeps(raw...)
 		ecosystems["Kotlin"] += len(libs)
 	}
 	if data, err := os.ReadFile(filepath.Join(dir, "Gemfile")); err == nil {
 		mark("Gemfile")
-		libs := parseGemfile(data)
+		libs, raw := parseGemfile(data)
 		add(libs...)
+		addDeps(raw...)
 		ecosystems["Ruby"] += len(libs)
 	}
 	if data, err := os.ReadFile(filepath.Join(dir, "composer.json")); err == nil {
 		mark("composer.json")
-		libs := parseComposerJSON(data)
+		libs, raw := parseComposerJSON(data)
 		add(libs...)
+		addDeps(raw...)
 		ecosystems["PHP"] += len(libs)
 	}
-	if libs, name := parseDotNet(dir); name != "" {
+	if libs, raw, name := parseDotNet(dir); name != "" {
 		mark(name)
 		add(libs...)
+		addDeps(raw...)
 		ecosystems[".NET"] += len(libs)
 	}
+
+	sort.Strings(info.Dependencies)
 
 	// The build and the infrastructure around the project.
 	add(infraStack(dir)...)
@@ -258,14 +282,14 @@ func infraStack(dir string) []string {
 }
 
 // parsePackageJSON reads the dependencies of a package.json.
-func parsePackageJSON(data []byte) []string {
+func parsePackageJSON(data []byte) ([]string, []string) {
 	var pkg struct {
 		Dependencies     map[string]string `json:"dependencies"`
 		DevDependencies  map[string]string `json:"devDependencies"`
 		PeerDependencies map[string]string `json:"peerDependencies"`
 	}
 	if err := json.Unmarshal(data, &pkg); err != nil {
-		return nil
+		return nil, nil
 	}
 	names := make([]string, 0, len(pkg.Dependencies)+len(pkg.DevDependencies)+len(pkg.PeerDependencies))
 	for _, group := range []map[string]string{pkg.Dependencies, pkg.DevDependencies, pkg.PeerDependencies} {
@@ -280,12 +304,13 @@ func parsePackageJSON(data []byte) []string {
 			out = append(out, label)
 		}
 	}
-	return out
+	return out, names
 }
 
 // parseGoMod reads the requirements of a go.mod.
-func parseGoMod(data []byte) []string {
+func parseGoMod(data []byte) ([]string, []string) {
 	var out []string
+	var raw []string
 	for _, line := range strings.Split(string(data), "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" || strings.HasPrefix(line, "//") || strings.HasPrefix(line, "replace") {
@@ -299,16 +324,21 @@ func parseGoMod(data []byte) []string {
 		if !strings.Contains(path, ".") || strings.Contains(path, "=>") {
 			continue
 		}
+		// Keep direct dependencies in raw list (skip "// indirect" noise).
+		if !strings.Contains(line, "// indirect") {
+			raw = append(raw, path)
+		}
 		if label, ok := goLibraries[path]; ok {
 			out = append(out, label)
 		}
 	}
-	return out
+	return out, raw
 }
 
 // parseRequirements reads the packages of a requirements.txt.
-func parseRequirements(data []byte) []string {
+func parseRequirements(data []byte) ([]string, []string) {
 	var out []string
+	var raw []string
 	for _, line := range strings.Split(string(data), "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, "-") {
@@ -317,13 +347,26 @@ func parseRequirements(data []byte) []string {
 		if i := strings.Index(line, "#"); i >= 0 {
 			line = strings.TrimSpace(line[:i])
 		}
-		name := strings.Fields(line)[0]
-		name = strings.TrimSpace(strings.Split(name, "[")[0])
+		fields := strings.Fields(line)
+		if len(fields) == 0 {
+			continue
+		}
+		name := fields[0]
+		for _, sep := range []string{"[", "==", ">=", "<=", "~=", "!=", ">", "<", ";"} {
+			if i := strings.Index(name, sep); i >= 0 {
+				name = name[:i]
+			}
+		}
+		name = strings.TrimSpace(name)
+		if name == "" {
+			continue
+		}
+		raw = append(raw, name)
 		if label, ok := pythonLibraries[strings.ToLower(name)]; ok {
 			out = append(out, label)
 		}
 	}
-	return out
+	return out, raw
 }
 
 var (
@@ -333,11 +376,13 @@ var (
 )
 
 // parsePyproject reads the dependencies of a pyproject.toml.
-func parsePyproject(data []byte) []string {
+func parsePyproject(data []byte) ([]string, []string) {
 	var out []string
+	var raw []string
 	text := string(data)
 	for _, block := range pyprojectDeps.FindAllStringSubmatch(text, -1) {
 		for _, item := range pyprojectItem.FindAllStringSubmatch(block[1], -1) {
+			raw = append(raw, item[1])
 			if label, ok := pythonLibraries[strings.ToLower(item[1])]; ok {
 				out = append(out, label)
 			}
@@ -349,17 +394,22 @@ func parsePyproject(data []byte) []string {
 			section = section[:j]
 		}
 		for _, m := range poetryDep.FindAllStringSubmatch(section, -1) {
+			if strings.EqualFold(m[1], "python") {
+				continue
+			}
+			raw = append(raw, m[1])
 			if label, ok := pythonLibraries[strings.ToLower(m[1])]; ok {
 				out = append(out, label)
 			}
 		}
 	}
-	return out
+	return out, raw
 }
 
 // parseCargoToml reads the dependencies of a Cargo.toml.
-func parseCargoToml(data []byte) []string {
+func parseCargoToml(data []byte) ([]string, []string) {
 	var out []string
+	var raw []string
 	inDeps := false
 	for _, line := range strings.Split(string(data), "\n") {
 		line = strings.TrimSpace(line)
@@ -377,77 +427,91 @@ func parseCargoToml(data []byte) []string {
 		}
 		name = strings.TrimSpace(name)
 		name = strings.Trim(name, `"'`)
+		if name != "" {
+			raw = append(raw, name)
+		}
 		if label, ok := rustLibraries[name]; ok {
 			out = append(out, label)
 		}
 	}
-	return out
+	return out, raw
 }
 
 // parsePomXML reads the artifacts of a pom.xml.
-func parsePomXML(data []byte) []string {
+func parsePomXML(data []byte) ([]string, []string) {
 	var out []string
+	var raw []string
 	re := regexp.MustCompile(`<artifactId>([^<]+)</artifactId>`)
 	for _, m := range re.FindAllStringSubmatch(string(data), -1) {
+		raw = append(raw, m[1])
 		if label, ok := javaLibraries[m[1]]; ok {
 			out = append(out, label)
 		}
 	}
-	return out
+	return out, raw
 }
 
 var gradleDep = regexp.MustCompile(`["']([\w.\-]+):([\w.\-]+)(:[^"']*)?["']`)
 
 // parseGradle reads the dependencies of a build.gradle.
-func parseGradle(data []byte) []string {
+func parseGradle(data []byte) ([]string, []string) {
 	var out []string
+	var raw []string
 	for _, m := range gradleDep.FindAllStringSubmatch(string(data), -1) {
+		raw = append(raw, m[1]+":"+m[2])
 		if label, ok := javaLibraries[m[2]]; ok {
 			out = append(out, label)
 		}
 	}
-	return out
+	return out, raw
 }
 
 // parseGemfile reads the gems of a Gemfile.
-func parseGemfile(data []byte) []string {
+func parseGemfile(data []byte) ([]string, []string) {
 	var out []string
+	var raw []string
 	re := regexp.MustCompile(`(?m)^\s*gem\s+["']([^"']+)["']`)
 	for _, m := range re.FindAllStringSubmatch(string(data), -1) {
+		raw = append(raw, m[1])
 		if label, ok := rubyLibraries[m[1]]; ok {
 			out = append(out, label)
 		}
 	}
-	return out
+	return out, raw
 }
 
 // parseComposerJSON reads the packages of a composer.json.
-func parseComposerJSON(data []byte) []string {
+func parseComposerJSON(data []byte) ([]string, []string) {
 	var pkg struct {
 		Require    map[string]string `json:"require"`
 		RequireDev map[string]string `json:"require-dev"`
 	}
 	if err := json.Unmarshal(data, &pkg); err != nil {
-		return nil
+		return nil, nil
 	}
 	var out []string
+	var raw []string
 	for _, group := range []map[string]string{pkg.Require, pkg.RequireDev} {
 		for name := range group {
+			if name != "php" && !strings.HasPrefix(name, "ext-") {
+				raw = append(raw, name)
+			}
 			if label, ok := phpLibraries[name]; ok {
 				out = append(out, label)
 			}
 		}
 	}
-	return out
+	return out, raw
 }
 
 // parseDotNet reads the packages of the project files of a .NET project.
-func parseDotNet(dir string) ([]string, string) {
+func parseDotNet(dir string) ([]string, []string, string) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return nil, ""
+		return nil, nil, ""
 	}
 	var out []string
+	var raw []string
 	name := ""
 	for _, e := range entries {
 		if e.IsDir() || !strings.HasSuffix(e.Name(), ".csproj") {
@@ -462,12 +526,13 @@ func parseDotNet(dir string) ([]string, string) {
 		}
 		re := regexp.MustCompile(`<PackageReference\s+Include="([^"]+)"`)
 		for _, m := range re.FindAllStringSubmatch(string(data), -1) {
+			raw = append(raw, m[1])
 			if label, ok := dotnetLibraries[m[1]]; ok {
 				out = append(out, label)
 			}
 		}
 	}
-	return out, name
+	return out, raw, name
 }
 
 // The libraries the scanner recognizes, by the name they have in the

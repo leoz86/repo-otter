@@ -1,6 +1,30 @@
 {
-  "latest": "0.1.7-beta",
+  "latest": "0.2.0-beta",
   "releases": [
+    {
+      "version": "0.2.0-beta",
+      "date": "2026-12-05",
+      "notes": {
+        "zh-CN": [
+          "新增「可清理的依赖与构建产物」安全清理（绿灯区）：独立维护可重建目录白名单（排除 packages/build/bin/out/env 等多义目录），叠加清单佐证与 Git 跟踪文件只读拦截，支持勾选批量移入系统废纸篓并自动刷新项目体积。",
+          "升级「系统清理」（黄灯区）：为 npm、pnpm、yarn、bun、pip、uv、Go、Cargo、Homebrew 等系统缓存补齐「打开目录」与一键复制官方清理命令，对 Xcode DerivedData 等纯临时构建缓存支持确认后移入废纸篓。",
+          "打开方式全面升级：新增终端自动探测（Terminal / iTerm2 / Ghostty / Warp / Kitty / Alacritty / WezTerm / Windows Terminal / PowerShell 等）与 Windsurf / Trae 支持；支持自定义打开命令、设置默认编辑器/终端、详情页一键终端与双击卡片直达。",
+          "新增 Cmd/Ctrl + K 全局命令面板：秒级检索项目名、路径、标签、备注、技术栈与依赖，Enter 进默认编辑器、Shift+Enter 进默认终端，刻意避开系统热键冲突。",
+          "新增直接依赖包索引与反查（支持 dep:包名）、Git Worktree 精准识别（不再误报为重复克隆）以及只读工程体检（项目 Git 邮箱、未跟踪文件数、本地 .env 敏感文件提醒，支持 email:、has:env、is:worktree 筛选）。",
+          "新增配置备份与换机迁移导出：支持标签/规则/备注/排除项/自定义打开器的 JSON 导入导出，以及导出 Markdown / CSV 清单与换机批量 git clone 迁移脚本。",
+          "新增按扫描目录配置「排除子目录」规则，以及项目详情页「单项目即时刷新」按钮。"
+        ],
+        "en-US": [
+          "Added safe Trash cleanup for regeneratable dependency and build folders: backed by a dedicated whitelist (excluding ambiguous names like packages/build/bin/out/env), manifest corroboration, and read-only git-tracked file checks before moving items to the system Trash.",
+          "Upgraded System Cleanup for machine caches: added reveal-in-folder and 1-click official CLI clean command copy for npm, pnpm, yarn, bun, pip, uv, Go, Cargo, Homebrew, and more, plus Trash support for ephemeral caches like Xcode DerivedData.",
+          "Upgraded Open With: auto-detects terminals (Terminal, iTerm2, Ghostty, Warp, Kitty, Alacritty, WezTerm, Windows Terminal, PowerShell, etc.) and Windsurf/Trae; supports custom opener commands, default editor/terminal pinning, 1-click terminal button, and double-click to open.",
+          "Added a conflict-free Cmd/Ctrl+K Command Palette to jump across projects, tags, notes, and dependencies (Enter opens default editor, Shift+Enter opens default terminal).",
+          "Added direct dependency indexing & reverse lookup (dep:pkg), linked Git worktree detection (excluded from duplicate clone warnings), and read-only engineering health checks (local git email, untracked count, local .env reminders with email:/has:env/is:worktree filters).",
+          "Added config backup & migration exports: JSON config export/merge-import, Markdown/CSV project inventories, and a machine-migration git clone shell script.",
+          "Added per-folder scan exclude rules and 1-click single-project instant refresh in the detail header."
+        ]
+      }
+    },
     {
       "version": "0.1.7-beta",
       "date": "2026-12-04",

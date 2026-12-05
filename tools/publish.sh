@@ -239,22 +239,93 @@ do
 done
 update_files="${update_files# }"
 
-# The checksums of the files: a download can be checked with them. The file
-# is named SHA256SUMS from the start, for the name is what the release
-# shows.
+# The checksums of the files: SHA256SUMS, MD5SUMS, and a machine-readable
+# release.json manifest so the website can read the latest version, file
+# sizes, and MD5/SHA256 checksums dynamically without hardcoding them.
 SUMS_DIR=$(mktemp -d)
 SUMS="$SUMS_DIR/SHA256SUMS"
-python3 - $artifacts >"$SUMS" <<'PYSUM'
+MD5_SUMS="$SUMS_DIR/MD5SUMS"
+RELEASE_MANIFEST="$SUMS_DIR/release.json"
+python3 - "$VERSION" "$SUMS" "$MD5_SUMS" "$RELEASE_MANIFEST" $artifacts <<'PYSUM'
+import datetime
 import hashlib
+import json
 import os
 import sys
 
-for path in sys.argv[1:]:
-    digest = hashlib.sha256()
+version, sha_out, md5_out, manifest_out = sys.argv[1:5]
+paths = sys.argv[5:]
+
+sha_lines = []
+md5_lines = []
+files = {}
+
+def classify(name):
+    if name.endswith("-arm64.dmg"):
+        return "mac-arm"
+    if name.endswith("-amd64.dmg"):
+        return "mac-intel"
+    if name.endswith("-amd64.exe"):
+        return "win-x64"
+    if name.endswith("-arm64.exe"):
+        return "win-arm64"
+    if name.endswith("-linux-amd64.tar.gz"):
+        return "linux-x64"
+    if name.endswith("-linux-arm64.tar.gz"):
+        return "linux-arm64"
+    if name.endswith("_amd64.deb"):
+        return "linux-deb-x64"
+    if name.endswith("_arm64.deb"):
+        return "linux-deb-arm64"
+    if name.endswith(".x86_64.rpm"):
+        return "linux-rpm-x64"
+    if name.endswith(".aarch64.rpm"):
+        return "linux-rpm-arm64"
+    return None
+
+def human_mb(size):
+    return f"{size / 1048576:.1f} MB"
+
+for path in paths:
+    sha = hashlib.sha256()
+    md5 = hashlib.md5()
+    size = 0
     with open(path, "rb") as f:
         for chunk in iter(lambda: f.read(1024 * 1024), b""):
-            digest.update(chunk)
-    print(f"{digest.hexdigest()}  {os.path.basename(path)}")
+            sha.update(chunk)
+            md5.update(chunk)
+            size += len(chunk)
+    name = os.path.basename(path)
+    sha_hex = sha.hexdigest()
+    md5_hex = md5.hexdigest()
+    sha_lines.append(f"{sha_hex}  {name}")
+    md5_lines.append(f"{md5_hex}  {name}")
+    key = classify(name)
+    if key:
+        files[key] = {
+            "file": name,
+            "bytes": size,
+            "size": human_mb(size),
+            "md5": md5_hex,
+            "sha256": sha_hex,
+        }
+
+with open(sha_out, "w", encoding="utf-8") as f:
+    f.write("\n".join(sha_lines) + "\n")
+with open(md5_out, "w", encoding="utf-8") as f:
+    f.write("\n".join(md5_lines) + "\n")
+with open(manifest_out, "w", encoding="utf-8") as f:
+    json.dump(
+        {
+            "version": version,
+            "date": datetime.date.today().isoformat(),
+            "files": files,
+        },
+        f,
+        ensure_ascii=False,
+        indent=2,
+    )
+    f.write("\n")
 PYSUM
 
 echo "== 发布版本 $VERSION"
@@ -434,8 +505,13 @@ if [ "$DO_R2" = 1 ]; then
   done
   echo "   下载地址：$R2_PUBLIC_URL/<文件名>"
 
-  # The checksums go next to the files, in the same bucket.
-  put_remote "$R2_BUCKET" "SHA256SUMS" "$SUMS" "text/plain" "[--]"
+  # The checksums go next to the files, in the releases bucket AND in the
+  # CORS-enabled files bucket so the website can read MD5SUMS / release.json.
+  put_remote "$R2_BUCKET" "SHA256SUMS" "$SUMS" "text/plain" "[--]" "$UPDATE_CACHE"
+  put_remote "$R2_BUCKET" "MD5SUMS" "$MD5_SUMS" "text/plain" "[--]" "$UPDATE_CACHE"
+  put_remote "$R2_FILES_BUCKET" "SHA256SUMS" "$SUMS" "text/plain" "[--]" "$UPDATE_CACHE"
+  put_remote "$R2_FILES_BUCKET" "MD5SUMS" "$MD5_SUMS" "text/plain" "[--]" "$UPDATE_CACHE"
+  put_remote "$R2_FILES_BUCKET" "release.json" "$RELEASE_MANIFEST" "application/json" "[--]" "$UPDATE_CACHE"
 
   # The record of the versions goes to the bucket of the files, so that the
   # website and the app can read it.
@@ -498,6 +574,7 @@ if [ "$DO_GITHUB" = 1 ]; then
   fi
   [ -f "$RECORD" ] && assets="$assets $RECORD"
   [ -n "$SUMS" ] && assets="$assets $SUMS"
+  [ -n "$MD5_SUMS" ] && assets="$assets $MD5_SUMS"
 
   if gh release view "v$VERSION" --repo "$GH_REPO" >/dev/null 2>&1; then
     echo "   已有这个 Release，重新上传产物"

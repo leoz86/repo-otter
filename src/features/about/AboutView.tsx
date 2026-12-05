@@ -3,8 +3,12 @@ import {
   Activity,
   ChartPie,
   CheckSquare,
+  Download,
   ExternalLink,
   CodeXml,
+  FileCode2,
+  FileSpreadsheet,
+  FileText,
   FolderSearch,
   FolderTree,
   Globe,
@@ -16,6 +20,7 @@ import {
   StickyNote,
   Tags,
   Undo2,
+  Upload,
   Wand2,
   type LucideIcon,
 } from "lucide-react";
@@ -158,6 +163,7 @@ const FEATURES: { key: MessageKey; title: MessageKey; Icon: LucideIcon }[] = [
 
 interface Props {
   version: string;
+  onConfigImported?: () => void;
 }
 
 /** REPO is where the source code of the app lives. */
@@ -194,8 +200,11 @@ function NoteGroups({
 }
 
 /** AboutView tells what the app does, and what it is made of. */
-export function AboutView({ version }: Props) {
+export function AboutView({ version, onConfigImported }: Props) {
   const { t } = useI18n();
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [backupMsg, setBackupMsg] = useState<string | null>(null);
+  const [backupErr, setBackupErr] = useState<string | null>(null);
   // The record of the versions is written into the app.
   const [record, setRecord] = useState<VersionRecord | null>(null);
   // What the check for a newer version found.
@@ -270,6 +279,55 @@ export function AboutView({ version }: Props) {
     }
   };
 
+  const runExportConfig = async () => {
+    setBackupBusy(true);
+    setBackupMsg(null);
+    setBackupErr(null);
+    try {
+      const res = await RepoService.exportConfig();
+      if (!res.canceled) {
+        setBackupMsg(t("backupSuccess", { path: res.path, count: res.count }));
+      }
+    } catch (e) {
+      setBackupErr(errorMessage(e));
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const runImportConfig = async () => {
+    setBackupBusy(true);
+    setBackupMsg(null);
+    setBackupErr(null);
+    try {
+      const res = await RepoService.importConfig();
+      if (!res.canceled) {
+        setBackupMsg(t("backupImportSuccess", { count: res.count }));
+        onConfigImported?.();
+      }
+    } catch (e) {
+      setBackupErr(errorMessage(e));
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const runExportInventory = async (format: "markdown" | "csv" | "clone-script") => {
+    setBackupBusy(true);
+    setBackupMsg(null);
+    setBackupErr(null);
+    try {
+      const res = await RepoService.exportInventory(format);
+      if (!res.canceled) {
+        setBackupMsg(t("backupSuccess", { path: res.path, count: res.count }));
+      }
+    } catch (e) {
+      setBackupErr(errorMessage(e));
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
   return (
     <div className="min-w-0 flex-1 overflow-y-auto">
       <div className="mx-auto max-w-6xl space-y-10 px-8 py-8">
@@ -313,6 +371,70 @@ export function AboutView({ version }: Props) {
             </div>
           </div>
         </header>
+
+        <section>
+          <h2 className="pb-3 text-[10px] font-semibold tracking-wider text-faint uppercase">
+            {t("backupSection")}
+          </h2>
+          <div className="rounded-lg border border-line bg-panel px-4 py-3">
+            <p className="text-[12px] leading-5 text-muted">{t("backupSectionHint")}</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={backupBusy}
+                onClick={() => void runExportConfig()}
+                className="flex items-center gap-1.5 rounded-lg border border-line bg-elevated px-3 py-1.5 text-[12px] text-ink transition hover:border-accent disabled:opacity-50"
+              >
+                <Download size={13} className="text-muted" />
+                {t("backupExportConfig")}
+              </button>
+              <button
+                type="button"
+                disabled={backupBusy}
+                onClick={() => void runImportConfig()}
+                className="flex items-center gap-1.5 rounded-lg border border-line bg-elevated px-3 py-1.5 text-[12px] text-ink transition hover:border-accent disabled:opacity-50"
+              >
+                <Upload size={13} className="text-muted" />
+                {t("backupImportConfig")}
+              </button>
+              <button
+                type="button"
+                disabled={backupBusy}
+                onClick={() => void runExportInventory("markdown")}
+                className="flex items-center gap-1.5 rounded-lg border border-line bg-elevated px-3 py-1.5 text-[12px] text-ink transition hover:border-accent disabled:opacity-50"
+              >
+                <FileText size={13} className="text-muted" />
+                {t("backupExportMarkdown")}
+              </button>
+              <button
+                type="button"
+                disabled={backupBusy}
+                onClick={() => void runExportInventory("csv")}
+                className="flex items-center gap-1.5 rounded-lg border border-line bg-elevated px-3 py-1.5 text-[12px] text-ink transition hover:border-accent disabled:opacity-50"
+              >
+                <FileSpreadsheet size={13} className="text-muted" />
+                {t("backupExportCSV")}
+              </button>
+              <button
+                type="button"
+                disabled={backupBusy}
+                onClick={() => void runExportInventory("clone-script")}
+                className="flex items-center gap-1.5 rounded-lg border border-line bg-elevated px-3 py-1.5 text-[12px] text-ink transition hover:border-accent disabled:opacity-50"
+              >
+                <FileCode2 size={13} className="text-muted" />
+                {t("backupExportClone")}
+              </button>
+            </div>
+            {backupMsg && (
+              <p className="mt-2.5 truncate font-mono text-[11px] text-positive" title={backupMsg}>
+                {backupMsg}
+              </p>
+            )}
+            {backupErr && (
+              <p className="mt-2.5 text-[11px] text-danger">{backupErr}</p>
+            )}
+          </div>
+        </section>
 
         <section>
           <h2 className="pb-3 text-[10px] font-semibold tracking-wider text-faint uppercase">

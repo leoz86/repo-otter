@@ -47,6 +47,14 @@ type storeFile struct {
 	// pointer, so that a file written before it existed is not the same as
 	// one that says the navigation is folded away.
 	Sidebar *bool `json:"sidebar,omitempty"`
+	// Excludes holds per-root subdirectory exclude patterns.
+	Excludes map[string][]string `json:"excludes,omitempty"`
+	// CustomOpeners are user-defined commands for opening projects.
+	CustomOpeners []model.CustomOpener `json:"customOpeners,omitempty"`
+	// DefaultEditor is the preferred editor ID.
+	DefaultEditor string `json:"defaultEditor,omitempty"`
+	// DefaultTerminal is the preferred terminal ID.
+	DefaultTerminal string `json:"defaultTerminal,omitempty"`
 }
 
 // The errors the store answers with.
@@ -89,6 +97,7 @@ func NewStoreAt(dir string) (*Store, error) {
 		Scans:       map[string]model.ScanCache{},
 		Lang:        model.LangZhCN,
 		Theme:       model.ThemeSystem,
+		Excludes:    map[string][]string{},
 	}
 	if data, err := os.ReadFile(s.path); err == nil {
 		_ = json.Unmarshal(data, &s.state)
@@ -129,6 +138,9 @@ func NewStoreAt(dir string) (*Store, error) {
 	if s.state.Theme == "" {
 		s.state.Theme = model.ThemeSystem
 	}
+	if s.state.Excludes == nil {
+		s.state.Excludes = map[string][]string{}
+	}
 
 	return s, nil
 }
@@ -152,9 +164,56 @@ func (s *Store) Roots() []model.Root {
 	defer s.mu.RUnlock()
 	out := make([]model.Root, 0, len(s.state.Roots))
 	for _, p := range s.state.Roots {
-		out = append(out, model.Root{Path: p, Name: filepath.Base(p)})
+		excl := s.state.Excludes[p]
+		var excludes []string
+		if len(excl) > 0 {
+			excludes = append([]string(nil), excl...)
+		}
+		out = append(out, model.Root{Path: p, Name: filepath.Base(p), Excludes: excludes})
 	}
 	return out
+}
+
+// RootExcludes returns the excluded subdirectory patterns for root.
+func (s *Store) RootExcludes(root string) []string {
+	abs, err := filepath.Abs(root)
+	if err != nil {
+		abs = filepath.Clean(root)
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	excl := s.state.Excludes[abs]
+	if len(excl) == 0 {
+		return nil
+	}
+	return append([]string(nil), excl...)
+}
+
+// SetRootExcludes sets the excluded subdirectory patterns for root.
+func (s *Store) SetRootExcludes(root string, patterns []string) error {
+	abs, err := filepath.Abs(root)
+	if err != nil {
+		return err
+	}
+	cleaned := make([]string, 0, len(patterns))
+	for _, pat := range patterns {
+		pat = strings.Trim(filepath.ToSlash(strings.TrimSpace(pat)), "/")
+		if pat != "" {
+			cleaned = append(cleaned, pat)
+		}
+	}
+	cleaned = model.Dedupe(cleaned)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.state.Excludes == nil {
+		s.state.Excludes = map[string][]string{}
+	}
+	if len(cleaned) == 0 {
+		delete(s.state.Excludes, abs)
+	} else {
+		s.state.Excludes[abs] = cleaned
+	}
+	return s.save()
 }
 
 // AddRoot adds a directory to scan, unless it is already there.
@@ -217,6 +276,7 @@ func (s *Store) RemoveRoot(path string) error {
 		}
 	}
 	delete(s.state.Scans, abs)
+	delete(s.state.Excludes, abs)
 	return s.save()
 }
 
@@ -534,12 +594,256 @@ func (s *Store) Settings() model.Settings {
 		sidebar = *s.state.Sidebar
 	}
 	return model.Settings{
-		Lang:     s.state.Lang,
-		Theme:    s.state.Theme,
-		MaxDepth: s.state.MaxDepth,
-		Sidebar:  sidebar,
-		Version:  mygo.App.Version(),
+		Lang:            s.state.Lang,
+		Theme:           s.state.Theme,
+		MaxDepth:        s.state.MaxDepth,
+		Sidebar:         sidebar,
+		Version:         mygo.App.Version(),
+		DefaultEditor:   s.state.DefaultEditor,
+		DefaultTerminal: s.state.DefaultTerminal,
 	}
+}
+
+// SetDefaultOpener sets the preferred editor or terminal ID.
+func (s *Store) SetDefaultOpener(kind, id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	switch kind {
+	case "terminal":
+		s.state.DefaultTerminal = strings.TrimSpace(id)
+	default:
+		s.state.DefaultEditor = strings.TrimSpace(id)
+	}
+	return s.save()
+}
+
+// DefaultOpener returns the preferred editor or terminal ID.
+func (s *Store) DefaultOpener(kind string) string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if kind == "terminal" {
+		return s.state.DefaultTerminal
+	}
+	return s.state.DefaultEditor
+}
+
+// CustomOpeners returns the user-defined openers.
+func (s *Store) CustomOpeners() []model.CustomOpener {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := make([]model.CustomOpener, len(s.state.CustomOpeners))
+	copy(out, s.state.CustomOpeners)
+	return out
+}
+
+// SaveCustomOpener adds or updates a user-defined opener.
+func (s *Store) SaveCustomOpener(opener model.CustomOpener) (model.CustomOpener, error) {
+	opener.Name = strings.TrimSpace(opener.Name)
+	opener.Command = strings.TrimSpace(opener.Command)
+	if opener.Kind != "terminal" {
+		opener.Kind = "editor"
+	}
+	if opener.Name == "" || opener.Command == "" {
+		return model.CustomOpener{}, errors.New("名称和命令不能为空")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i, existing := range s.state.CustomOpeners {
+		if existing.ID == opener.ID && opener.ID != "" {
+			s.state.CustomOpeners[i] = opener
+			return opener, s.save()
+		}
+	}
+	if opener.ID == "" {
+		opener.ID = "custom-" + strings.ReplaceAll(time.Now().UTC().Format("20060102150405.000000"), ".", "")
+	}
+	s.state.CustomOpeners = append(s.state.CustomOpeners, opener)
+	return opener, s.save()
+}
+
+// DeleteCustomOpener removes a user-defined opener by ID.
+func (s *Store) DeleteCustomOpener(id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	kept := s.state.CustomOpeners[:0]
+	for _, op := range s.state.CustomOpeners {
+		if op.ID != id {
+			kept = append(kept, op)
+		}
+	}
+	s.state.CustomOpeners = kept
+	if s.state.DefaultEditor == id {
+		s.state.DefaultEditor = ""
+	}
+	if s.state.DefaultTerminal == id {
+		s.state.DefaultTerminal = ""
+	}
+	return s.save()
+}
+
+// UpdateCachedProject updates a single project entry inside its owning cached
+// scan without requiring a full directory rescan.
+func (s *Store) UpdateCachedProject(project model.Project) error {
+	clean := filepath.Clean(project.Path)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for root, cache := range s.state.Scans {
+		for i, existing := range cache.Projects {
+			if filepath.Clean(existing.Path) == clean {
+				kept := project
+				kept.Readme = ""
+				kept.ReadmeName = ""
+				kept.ReadmeTitle = ""
+				kept.Note = ""
+				kept.Pinned = false
+				kept.LastOpened = ""
+				cache.Projects[i] = kept
+				s.state.Scans[root] = cache
+				return s.save()
+			}
+		}
+	}
+	return nil
+}
+
+// ExportBackup returns a portable snapshot of user configuration (tags, rules,
+// notes, pinned projects, excludes, custom openers, defaults).
+func (s *Store) ExportBackup() model.ConfigBackup {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	backup := model.ConfigBackup{
+		Version:         1,
+		ExportedAt:      time.Now().UTC(),
+		Tags:            append([]model.Tag(nil), s.state.Tags...),
+		Rules:           append([]model.TagRule(nil), s.state.Rules...),
+		ProjectTags:     make(map[string][]string, len(s.state.ProjectTags)),
+		TagOff:          make(map[string][]string, len(s.state.TagOff)),
+		Notes:           make(map[string]string, len(s.state.Notes)),
+		Pinned:          make(map[string]bool, len(s.state.Pinned)),
+		Excludes:        make(map[string][]string, len(s.state.Excludes)),
+		CustomOpeners:   append([]model.CustomOpener(nil), s.state.CustomOpeners...),
+		DefaultEditor:   s.state.DefaultEditor,
+		DefaultTerminal: s.state.DefaultTerminal,
+	}
+	for k, v := range s.state.ProjectTags {
+		backup.ProjectTags[k] = append([]string(nil), v...)
+	}
+	for k, v := range s.state.TagOff {
+		backup.TagOff[k] = append([]string(nil), v...)
+	}
+	for k, v := range s.state.Notes {
+		backup.Notes[k] = v
+	}
+	for k, v := range s.state.Pinned {
+		backup.Pinned[k] = v
+	}
+	for k, v := range s.state.Excludes {
+		backup.Excludes[k] = append([]string(nil), v...)
+	}
+	return backup
+}
+
+// ImportBackup merges an exported ConfigBackup into the current store while
+// keeping existing scan caches intact. It returns how many items were merged.
+func (s *Store) ImportBackup(backup model.ConfigBackup) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	count := 0
+
+	// Merge tags by name.
+	existingTags := make(map[string]int, len(s.state.Tags))
+	for i, tag := range s.state.Tags {
+		existingTags[tag.Name] = i
+	}
+	for _, tag := range backup.Tags {
+		tag.Name = model.TrimSpace(tag.Name)
+		if tag.Name == "" || tag.Builtin {
+			continue
+		}
+		if idx, ok := existingTags[tag.Name]; ok {
+			s.state.Tags[idx] = tag
+		} else {
+			existingTags[tag.Name] = len(s.state.Tags)
+			s.state.Tags = append(s.state.Tags, tag)
+		}
+		count++
+	}
+
+	// Merge rules by ID.
+	existingRules := make(map[string]int, len(s.state.Rules))
+	for i, rule := range s.state.Rules {
+		existingRules[rule.ID] = i
+	}
+	for _, rule := range backup.Rules {
+		if rule.ID == "" || rule.Tag == "" || len(rule.Patterns) == 0 {
+			continue
+		}
+		if idx, ok := existingRules[rule.ID]; ok {
+			s.state.Rules[idx] = rule
+		} else {
+			existingRules[rule.ID] = len(s.state.Rules)
+			s.state.Rules = append(s.state.Rules, rule)
+		}
+		count++
+	}
+
+	for path, tags := range backup.ProjectTags {
+		if len(tags) > 0 {
+			s.state.ProjectTags[path] = model.Dedupe(append(s.state.ProjectTags[path], tags...))
+			count++
+		}
+	}
+	for path, off := range backup.TagOff {
+		if len(off) > 0 {
+			s.state.TagOff[path] = model.Dedupe(append(s.state.TagOff[path], off...))
+		}
+	}
+	for path, note := range backup.Notes {
+		note = model.TrimSpace(note)
+		if note != "" {
+			s.state.Notes[path] = note
+			count++
+		}
+	}
+	for path, pinned := range backup.Pinned {
+		if pinned {
+			s.state.Pinned[path] = true
+			count++
+		}
+	}
+	if s.state.Excludes == nil {
+		s.state.Excludes = map[string][]string{}
+	}
+	for root, pats := range backup.Excludes {
+		if len(pats) > 0 {
+			s.state.Excludes[root] = model.Dedupe(append(s.state.Excludes[root], pats...))
+			count++
+		}
+	}
+	existingOpeners := make(map[string]int, len(s.state.CustomOpeners))
+	for i, op := range s.state.CustomOpeners {
+		existingOpeners[op.ID] = i
+	}
+	for _, op := range backup.CustomOpeners {
+		if op.ID == "" || strings.TrimSpace(op.Name) == "" || strings.TrimSpace(op.Command) == "" {
+			continue
+		}
+		if idx, ok := existingOpeners[op.ID]; ok {
+			s.state.CustomOpeners[idx] = op
+		} else {
+			existingOpeners[op.ID] = len(s.state.CustomOpeners)
+			s.state.CustomOpeners = append(s.state.CustomOpeners, op)
+		}
+		count++
+	}
+	if backup.DefaultEditor != "" {
+		s.state.DefaultEditor = backup.DefaultEditor
+	}
+	if backup.DefaultTerminal != "" {
+		s.state.DefaultTerminal = backup.DefaultTerminal
+	}
+	return count, s.save()
 }
 
 // SetSidebar sets whether the navigation on the left is shown.

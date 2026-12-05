@@ -13,6 +13,13 @@ export interface AIModel {
   format: string;
 }
 
+/** BackupResult summarizes an export or import operation. */
+export interface BackupResult {
+  path: string;
+  canceled: boolean;
+  count: number;
+}
+
 /** BigFile is one of the biggest files of the projects. */
 export interface BigFile {
   path: string;
@@ -39,6 +46,31 @@ export interface CacheEntry {
   files: number;
   /** Exists tells whether the cache is on this machine. */
   exists: boolean;
+  /** CleanCommand is the official CLI command recommended to clean this cache. */
+  cleanCommand: string;
+  /**
+   * CanTrash tells whether this cache directory is a pure ephemeral cache
+   * that can be safely moved to the system trash directly.
+   */
+  canTrash: boolean;
+}
+
+/**
+ * CleanableDir is a regeneratable dependency, build or cache directory inside
+ * a project that passed safety checks (manifest/context match and no git
+ * tracked files).
+ */
+export interface CleanableDir {
+  path: string;
+  projectPath: string;
+  projectName: string;
+  root: string;
+  name: string;
+  class: string;
+  tool: string;
+  size: number;
+  days: number;
+  stale: boolean;
 }
 
 /** Commit is one entry of the history of a project. */
@@ -55,6 +87,19 @@ export interface Commit {
    * the remote yet.
    */
   local: boolean;
+}
+
+/**
+ * CustomOpener is a user-defined command to open a project in an editor or
+ * terminal.
+ */
+export interface CustomOpener {
+  id: string;
+  name: string;
+  /** Kind is "editor" or "terminal". */
+  kind: string;
+  /** Command is the executable or command template (e.g. "nvim {path}"). */
+  command: string;
 }
 
 /** DepGroup is one kind of special directory, and the space it takes. */
@@ -93,13 +138,17 @@ export interface DuplicateGroup {
   reclaim: number;
 }
 
-/** Editor is a program that opens a project. */
+/** Editor is a program (editor, terminal, or custom opener) that opens a project. */
 export interface Editor {
   /** ID is what the page sends back when the editor is picked. */
   id: string;
   /** Name is what the user sees. */
   name: string;
-  /** Command is the program that opens a project. */
+  /** Kind is "editor" or "terminal". */
+  kind: string;
+  /** Custom tells whether the user defined this opener. */
+  custom: boolean;
+  /** Command is the program or template that opens a project. */
   command: string;
   /** Installed tells whether the program was found on this machine. */
   installed: boolean;
@@ -220,6 +269,21 @@ export interface Project {
   ecosystem: string;
   stack: string[];
   manifests: string[];
+  dependencies?: string[];
+  /**
+   * IsWorktree tells that this project is a linked git worktree, not a
+   * standalone clone.
+   */
+  isWorktree?: boolean;
+  /** WorktreeMain is the path of the main repository when IsWorktree is true. */
+  worktreeMain?: string;
+  /**
+   * GitEmail is the project-local git user.email when configured in
+   * .git/config.
+   */
+  gitEmail?: string;
+  /** EnvFiles lists local .env* files present in the project root. */
+  envFiles?: string[];
   readme: string;
   readmeName: string;
   readmeTitle: string;
@@ -276,6 +340,8 @@ export interface ProjectState {
   dirty: boolean;
   /** Changed is how many files in the working tree are changed. */
   changed: number;
+  /** Untracked is how many untracked files exist in the working tree. */
+  untracked?: number;
   /** Unpushed is how many commits of the branch are on no remote yet. */
   unpushed: number;
   /** Behind is how many commits the remote has that the branch does not. */
@@ -339,6 +405,13 @@ export interface ReclaimReport {
   stale: StaleProject[];
   /** BigFiles are the biggest files of the projects. */
   bigFiles: BigFile[];
+  /**
+   * Cleanable are regeneratable dependency/build/cache directories inside
+   * projects that passed safety validation.
+   */
+  cleanable: CleanableDir[];
+  /** CleanableSize is the total size of Cleanable directories. */
+  cleanableSize: number;
   /** Duplicated is how much space the copies that are not needed take. */
   duplicated: number;
   /** Cached is how much space the caches of the machine take. */
@@ -355,6 +428,7 @@ export interface ReclaimReport {
 export interface Root {
   path: string;
   name: string;
+  excludes?: string[];
 }
 
 /** ScanDiff tells what changed since the last scan. */
@@ -464,6 +538,10 @@ export interface Settings {
   sidebar: boolean;
   /** Version is the version of the app. */
   version: string;
+  /** DefaultEditor is the ID of the user's preferred editor. */
+  defaultEditor: string;
+  /** DefaultTerminal is the ID of the user's preferred terminal. */
+  defaultTerminal: string;
 }
 
 /** SpaceAnalysis is where the space of a project goes. */
@@ -592,6 +670,19 @@ export interface TagRule {
   matches: number;
 }
 
+/** TrashItemError reports why one path was not moved to the system trash. */
+export interface TrashItemError {
+  path: string;
+  reason: string;
+}
+
+/** TrashResult summarizes moving cleanable directories to the system trash. */
+export interface TrashResult {
+  trashed: string[];
+  failed: TrashItemError[];
+  freed: number;
+}
+
 /**
  * UpdateInfo says whether there is a version that is newer than the one
  * that runs.
@@ -662,15 +753,30 @@ export const RepoService = {
   checkUpdate: bind<[], UpdateInfo>("RepoService.CheckUpdate", () => []),
   /** CreateTag adds a label of the user's own. */
   createTag: bind<[string, string, string], Tag>("RepoService.CreateTag", (name: string, color: string, icon: string) => [name, color, icon]),
+  /** CustomOpeners returns the user-defined openers. */
+  customOpeners: bind<[], CustomOpener[]>("RepoService.CustomOpeners", () => []),
+  /** DeleteCustomOpener removes a user-defined opener by ID. */
+  deleteCustomOpener: bind<[string], void>("RepoService.DeleteCustomOpener", (id: string) => [id]),
   /** DeleteTag takes a label away, and clears it from the projects that have it. */
   deleteTag: bind<[string], void>("RepoService.DeleteTag", (name: string) => [name]),
   /** DeleteTagRule takes a rule away. */
   deleteTagRule: bind<[string], void>("RepoService.DeleteTagRule", (id: string) => [id]),
   /**
-   * Editors are the editors the app knows, and which of them are installed on
-   * this machine.
+   * Editors returns all built-in editors, terminals, and user-defined custom
+   * openers along with whether they are installed on this machine.
    */
   editors: bind<[], Editor[]>("RepoService.Editors", () => []),
+  /**
+   * ExportConfig opens a native save dialog and writes the user's portable
+   * configuration (tags, auto-tag rules, notes, pinned projects, excludes,
+   * custom openers and defaults) to a JSON file.
+   */
+  exportConfig: bind<[], BackupResult>("RepoService.ExportConfig", () => []),
+  /**
+   * ExportInventory exports all scanned projects as a Markdown table, CSV file,
+   * or machine-migration clone shell script ("markdown", "csv", "clone-script").
+   */
+  exportInventory: bind<[string], BackupResult>("RepoService.ExportInventory", (format: string) => [format]),
   /**
    * FolderAnalysis tells where the space of a directory goes, from what the
    * last scan worked out. It measures the directory again when there is
@@ -684,6 +790,11 @@ export const RepoService = {
    */
   history: bind<[string, string, number], GitLog>("RepoService.History", (path: string, branch: string, limit: number) => [path, branch, limit]),
   /**
+   * ImportConfig opens a native file picker and merges a previously exported
+   * RepoOtter JSON backup into the current store.
+   */
+  importConfig: bind<[], BackupResult>("RepoService.ImportConfig", () => []),
+  /**
    * InstallUpdate 下载新版本、装上，然后重新启动应用。
    *
    * 下载的进度通过 SelfUpdateProgressEvent 发给页面。装好后应用会退出，
@@ -696,7 +807,15 @@ export const RepoService = {
   markOpened: bind<[string], void>("RepoService.MarkOpened", (path: string) => [path]),
   /** OpenExternal opens a web address in the system browser. */
   openExternal: bind<[string], void>("RepoService.OpenExternal", (url: string) => [url]),
-  /** OpenWith opens the project at path in the editor with this id. */
+  /**
+   * OpenInDefault opens path in the user's preferred editor or terminal, falling
+   * back to the first installed program of that kind.
+   */
+  openInDefault: bind<[string, string], void>("RepoService.OpenInDefault", (path: string, kind: string) => [path, kind]),
+  /**
+   * OpenWith opens the project at path in the editor, terminal, or custom opener
+   * with this id.
+   */
   openWith: bind<[string, string], void>("RepoService.OpenWith", (path: string, id: string) => [path, id]),
   /** Options returns the settings of a scan. */
   options: bind<[], ScanOptions>("RepoService.Options", () => []),
@@ -711,6 +830,12 @@ export const RepoService = {
    */
   reclaim: bind<[ReclaimOptions], ReclaimReport>("RepoService.Reclaim", (opts: ReclaimOptions) => [opts]),
   /**
+   * RefreshProject re-measures a single project on disk (size, stack,
+   * dependencies, git state, worktree and health signals) and updates the cached
+   * scan in place without rescanning the entire root directory.
+   */
+  refreshProject: bind<[string], Project>("RepoService.RefreshProject", (path: string) => [path]),
+  /**
    * RemoveRoot takes a directory out of the scan. What the scan found under
    * it is forgotten with it.
    */
@@ -719,6 +844,8 @@ export const RepoService = {
   reveal: bind<[string], void>("RepoService.Reveal", (path: string) => [path]),
   /** Roots returns the directories the scanner looks through. */
   roots: bind<[], Root[]>("RepoService.Roots", () => []),
+  /** SaveCustomOpener adds or updates a user-defined opener. */
+  saveCustomOpener: bind<[CustomOpener], CustomOpener>("RepoService.SaveCustomOpener", (opener: CustomOpener) => [opener]),
   /** SaveTagRule puts a rule in, or changes one that is already there. */
   saveTagRule: bind<[TagRule], TagRule>("RepoService.SaveTagRule", (rule: TagRule) => [rule]),
   /**
@@ -734,6 +861,8 @@ export const RepoService = {
    * 它只读更新源，不改动任何东西。
    */
   selfUpdate: bind<[], SelfUpdateInfo>("RepoService.SelfUpdate", () => []),
+  /** SetDefaultOpener saves the user's preferred editor or terminal ID. */
+  setDefaultOpener: bind<[string, string], void>("RepoService.SetDefaultOpener", (kind: string, id: string) => [kind, id]),
   /** SetLanguage sets the language of the interface. */
   setLanguage: bind<[string], void>("RepoService.SetLanguage", (lang: string) => [lang]),
   /** SetMaxDepth changes how deep the scanner looks. */
@@ -755,6 +884,8 @@ export const RepoService = {
    * set by hand, and the ones the user turned off.
    */
   setProjectTags: bind<[string, string[], string[]], void>("RepoService.SetProjectTags", (path: string, tags: string[], off: string[]) => [path, tags, off]),
+  /** SetRootExcludes sets the excluded subdirectory patterns for one scanned root. */
+  setRootExcludes: bind<[string, string[]], void>("RepoService.SetRootExcludes", (root: string, patterns: string[]) => [root, patterns]),
   /** SetSidebar sets whether the navigation on the left is shown. */
   setSidebar: bind<[boolean], void>("RepoService.SetSidebar", (open: boolean) => [open]),
   /**
@@ -774,6 +905,17 @@ export const RepoService = {
   tagRules: bind<[], TagRule[]>("RepoService.TagRules", () => []),
   /** Tags returns every label, the built-in ones first. */
   tags: bind<[], Tag[]>("RepoService.Tags", () => []),
+  /**
+   * TrashCache moves a whitelisted ephemeral system cache (such as Xcode
+   * DerivedData) to the system trash. Caches without CanTrash are rejected.
+   */
+  trashCache: bind<[string], TrashResult>("RepoService.TrashCache", (key: string) => [key]),
+  /**
+   * TrashCleanableDirs safely validates and moves the selected dependency, build,
+   * or cache directories to the system trash. It never deletes permanently and
+   * re-checks whitelist rules and git tracked files before touching disk.
+   */
+  trashCleanableDirs: bind<[string[]], TrashResult>("RepoService.TrashCleanableDirs", (paths: string[]) => [paths]),
   /** UpdateTag changes the color and the icon of a label. */
   updateTag: bind<[string, string, string], Tag>("RepoService.UpdateTag", (name: string, color: string, icon: string) => [name, color, icon]),
   /**

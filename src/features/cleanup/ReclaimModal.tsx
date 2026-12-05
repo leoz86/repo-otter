@@ -56,12 +56,16 @@ export function ReclaimModal({ running, progress, onCancel }: Props) {
 }
 
 /** phaseKey gives the key of the text of a phase of the report. */
-export function phaseKey(phase: string): "reclaimPhaseFiles" | "reclaimPhaseCaches" | "reclaimPhaseGit" {
+export function phaseKey(
+  phase: string,
+): "reclaimPhaseFiles" | "reclaimPhaseCaches" | "reclaimPhaseGit" | "reclaimPhaseCleanable" {
   switch (phase) {
     case "caches":
       return "reclaimPhaseCaches";
     case "git":
       return "reclaimPhaseGit";
+    case "cleanable":
+      return "reclaimPhaseCleanable";
     default:
       return "reclaimPhaseFiles";
   }

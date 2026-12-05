@@ -56,6 +56,9 @@ func ComputeState(path string) model.ProjectState {
 	if worktree, err := repo.Worktree(); err == nil {
 		if status, err := worktree.Status(); err == nil {
 			for _, code := range status {
+				if code.Worktree == git.Untracked {
+					state.Untracked++
+				}
 				if code.Worktree != git.Unmodified || code.Staging != git.Unmodified {
 					state.Changed++
 				}

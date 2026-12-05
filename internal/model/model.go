@@ -81,9 +81,20 @@ type Project struct {
 	FileCount   int        `json:"fileCount"`
 	PrimaryLang string     `json:"primaryLang"`
 	Languages   []Language `json:"languages"`
-	Ecosystem   string     `json:"ecosystem"`
-	Stack       []string   `json:"stack"`
-	Manifests   []string   `json:"manifests"`
+	Ecosystem    string     `json:"ecosystem"`
+	Stack        []string   `json:"stack"`
+	Manifests    []string   `json:"manifests"`
+	Dependencies []string   `json:"dependencies,omitempty"`
+	// IsWorktree tells that this project is a linked git worktree, not a
+	// standalone clone.
+	IsWorktree bool `json:"isWorktree,omitempty"`
+	// WorktreeMain is the path of the main repository when IsWorktree is true.
+	WorktreeMain string `json:"worktreeMain,omitempty"`
+	// GitEmail is the project-local git user.email when configured in
+	// .git/config.
+	GitEmail string `json:"gitEmail,omitempty"`
+	// EnvFiles lists local .env* files present in the project root.
+	EnvFiles []string `json:"envFiles,omitempty"`
 
 	Readme      string `json:"readme"`
 	ReadmeName  string `json:"readmeName"`
@@ -201,6 +212,21 @@ type Settings struct {
 	Sidebar bool `json:"sidebar"`
 	// Version is the version of the app.
 	Version string `json:"version"`
+	// DefaultEditor is the ID of the user's preferred editor.
+	DefaultEditor string `json:"defaultEditor"`
+	// DefaultTerminal is the ID of the user's preferred terminal.
+	DefaultTerminal string `json:"defaultTerminal"`
+}
+
+// CustomOpener is a user-defined command to open a project in an editor or
+// terminal.
+type CustomOpener struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	// Kind is "editor" or "terminal".
+	Kind    string `json:"kind"`
+	// Command is the executable or command template (e.g. "nvim {path}").
+	Command string `json:"command"`
 }
 
 // GitBranch is one local branch of a project.
@@ -264,8 +290,9 @@ type Tag struct {
 
 // Root is a directory the scanner looks through.
 type Root struct {
-	Path string `json:"path"`
-	Name string `json:"name"`
+	Path     string   `json:"path"`
+	Name     string   `json:"name"`
+	Excludes []string `json:"excludes,omitempty"`
 }
 
 // The places a rule can look at.
@@ -316,6 +343,8 @@ type ProjectState struct {
 	Dirty bool `json:"dirty"`
 	// Changed is how many files in the working tree are changed.
 	Changed int `json:"changed"`
+	// Untracked is how many untracked files exist in the working tree.
+	Untracked int `json:"untracked,omitempty"`
 	// Unpushed is how many commits of the branch are on no remote yet.
 	Unpushed int `json:"unpushed"`
 	// Behind is how many commits the remote has that the branch does not.
@@ -371,9 +400,10 @@ type DirClass struct {
 
 // StackInfo is what technologies a project is built with.
 type StackInfo struct {
-	Ecosystem string
-	Stack     []string
-	Manifests []string
+	Ecosystem    string
+	Stack        []string
+	Manifests    []string
+	Dependencies []string
 }
 
 // AIModel is a file that holds the weights of a model.
@@ -502,6 +532,63 @@ type CacheEntry struct {
 	Files int `json:"files"`
 	// Exists tells whether the cache is on this machine.
 	Exists bool `json:"exists"`
+	// CleanCommand is the official CLI command recommended to clean this cache.
+	CleanCommand string `json:"cleanCommand"`
+	// CanTrash tells whether this cache directory is a pure ephemeral cache
+	// that can be safely moved to the system trash directly.
+	CanTrash bool `json:"canTrash"`
+}
+
+// CleanableDir is a regeneratable dependency, build or cache directory inside
+// a project that passed safety checks (manifest/context match and no git
+// tracked files).
+type CleanableDir struct {
+	Path        string `json:"path"`
+	ProjectPath string `json:"projectPath"`
+	ProjectName string `json:"projectName"`
+	Root        string `json:"root"`
+	Name        string `json:"name"`
+	Class       string `json:"class"`
+	Tool        string `json:"tool"`
+	Size        int64  `json:"size"`
+	Days        int    `json:"days"`
+	Stale       bool   `json:"stale"`
+}
+
+// TrashItemError reports why one path was not moved to the system trash.
+type TrashItemError struct {
+	Path   string `json:"path"`
+	Reason string `json:"reason"`
+}
+
+// TrashResult summarizes moving cleanable directories to the system trash.
+type TrashResult struct {
+	Trashed []string         `json:"trashed"`
+	Failed  []TrashItemError `json:"failed"`
+	Freed   int64            `json:"freed"`
+}
+
+// ConfigBackup is the portable user configuration exported or imported as JSON.
+type ConfigBackup struct {
+	Version         int                 `json:"version"`
+	ExportedAt      time.Time           `json:"exportedAt"`
+	Tags            []Tag               `json:"tags"`
+	Rules           []TagRule           `json:"rules"`
+	ProjectTags     map[string][]string `json:"projectTags"`
+	TagOff          map[string][]string `json:"tagOff"`
+	Notes           map[string]string   `json:"notes"`
+	Pinned          map[string]bool     `json:"pinned"`
+	Excludes        map[string][]string `json:"excludes,omitempty"`
+	CustomOpeners   []CustomOpener      `json:"customOpeners,omitempty"`
+	DefaultEditor   string              `json:"defaultEditor,omitempty"`
+	DefaultTerminal string              `json:"defaultTerminal,omitempty"`
+}
+
+// BackupResult summarizes an export or import operation.
+type BackupResult struct {
+	Path     string `json:"path"`
+	Canceled bool   `json:"canceled"`
+	Count    int    `json:"count"`
 }
 
 // StaleProject is a project that has not been touched for a long time.
@@ -544,6 +631,11 @@ type ReclaimReport struct {
 	Stale []StaleProject `json:"stale"`
 	// BigFiles are the biggest files of the projects.
 	BigFiles []BigFile `json:"bigFiles"`
+	// Cleanable are regeneratable dependency/build/cache directories inside
+	// projects that passed safety validation.
+	Cleanable []CleanableDir `json:"cleanable"`
+	// CleanableSize is the total size of Cleanable directories.
+	CleanableSize int64 `json:"cleanableSize"`
 	// Duplicated is how much space the copies that are not needed take.
 	Duplicated int64 `json:"duplicated"`
 	// Cached is how much space the caches of the machine take.

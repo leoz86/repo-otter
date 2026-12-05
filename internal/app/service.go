@@ -28,6 +28,7 @@ var (
 	errUnknownTag         = errors.New("没有这个标签")
 	errUnknownTheme       = errors.New("不认识这种主题")
 	errInvalidExternalURL = errors.New("只有 HTTP(S) 链接可以在系统浏览器中打开")
+	errNotTrashableCache  = errors.New("该系统缓存不支持直接移入废纸篓，请使用推荐命令清理")
 )
 
 // RepoService is what the frontend calls.
@@ -115,6 +116,14 @@ func (s *RepoService) RemoveRoot(path string) error {
 	}
 	s.forget(abs)
 	return s.store.RemoveRoot(abs)
+}
+
+// SetRootExcludes sets the excluded subdirectory patterns for one scanned root.
+func (s *RepoService) SetRootExcludes(root string, patterns []string) error {
+	if err := s.setup(); err != nil {
+		return err
+	}
+	return s.store.SetRootExcludes(root, patterns)
 }
 
 // forget drops the projects under a directory from what the scan found.

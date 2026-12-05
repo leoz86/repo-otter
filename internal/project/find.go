@@ -13,6 +13,44 @@ import (
 // has come.
 func Find(root string, maxDepth int, includeHidden bool,
 	onStep func(visited, found int)) ([]string, int) {
+	return FindWithExcludes(root, maxDepth, includeHidden, nil, onStep)
+}
+
+// FindWithExcludes looks for projects under root while skipping any directory
+// matching one of the exclude patterns (either a directory name such as
+// "archives" or a relative slash path such as "old/backups").
+func FindWithExcludes(root string, maxDepth int, includeHidden bool, excludes []string,
+	onStep func(visited, found int)) ([]string, int) {
+
+	cleanRoot := filepath.Clean(root)
+	normalizedExcludes := make([]string, 0, len(excludes))
+	for _, pat := range excludes {
+		pat = strings.Trim(filepath.ToSlash(strings.TrimSpace(pat)), "/")
+		if pat != "" {
+			normalizedExcludes = append(normalizedExcludes, pat)
+		}
+	}
+
+	isExcluded := func(dir, name string) bool {
+		if len(normalizedExcludes) == 0 {
+			return false
+		}
+		rel, err := filepath.Rel(cleanRoot, dir)
+		if err != nil {
+			return false
+		}
+		relSlash := filepath.ToSlash(rel)
+		for _, pat := range normalizedExcludes {
+			if strings.Contains(pat, "/") {
+				if relSlash == pat || strings.HasPrefix(relSlash, pat+"/") {
+					return true
+				}
+			} else if strings.EqualFold(name, pat) {
+				return true
+			}
+		}
+		return false
+	}
 
 	var found []string
 	visited := 0
@@ -54,9 +92,13 @@ func Find(root string, maxDepth int, includeHidden bool,
 			if !includeHidden && strings.HasPrefix(name, ".") {
 				continue
 			}
-			walk(filepath.Join(dir, name), depth+1)
+			child := filepath.Join(dir, name)
+			if isExcluded(child, name) {
+				continue
+			}
+			walk(child, depth+1)
 		}
 	}
-	walk(root, 0)
+	walk(cleanRoot, 0)
 	return found, visited
 }

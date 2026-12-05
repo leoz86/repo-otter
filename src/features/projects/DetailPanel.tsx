@@ -7,6 +7,9 @@ import {
   GitBranch,
   Loader2,
   Pin,
+  RefreshCw,
+  ShieldAlert,
+  Terminal,
   Wand2,
   X,
 } from "lucide-react";
@@ -38,6 +41,12 @@ interface Props {
   onTogglePin: (project: Project) => void;
   /** onOpened is called when a project was opened in an editor. */
   onOpened: () => void;
+  defaultEditor: string;
+  defaultTerminal: string;
+  onSetDefaultOpener: (kind: "editor" | "terminal", id: string) => void;
+  onOpenTerminal: (path: string) => void;
+  onRefreshProject: (path: string) => Promise<void>;
+  onSearchQuery: (query: string) => void;
 }
 
 export function DetailPanel({
@@ -51,6 +60,12 @@ export function DetailPanel({
   onSaveNote,
   onTogglePin,
   onOpened,
+  defaultEditor,
+  defaultTerminal,
+  onSetDefaultOpener,
+  onOpenTerminal,
+  onRefreshProject,
+  onSearchQuery,
 }: Props) {
   const { t } = useI18n();
   const [tab, setTab] = useState<Tab>("overview");
@@ -72,6 +87,7 @@ export function DetailPanel({
   // What the user wrote about the project, and whether it is being written.
   const [note, setNote] = useState("");
   const [noteSaved, setNoteSaved] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   const readmeText = project?.readme || readme?.content || "";
 
@@ -204,6 +220,14 @@ export function DetailPanel({
                 {project.branch || "—"}
               </Chip>
             )}
+            {project.isWorktree && (
+              <span
+                className="shrink-0 rounded border border-violet-500/30 bg-violet-500/10 px-1.5 py-0.5 text-[10px] font-medium text-violet-600 dark:text-violet-400"
+                title={project.worktreeMain || t("worktreeBadge")}
+              >
+                {t("worktreeBadge")}
+              </span>
+            )}
             <button
               onClick={() => onTogglePin(project)}
               title={project.pinned ? t("unpin") : t("pin")}
@@ -235,7 +259,33 @@ export function DetailPanel({
             >
               <FolderOpen size={12} />
             </button>
-            <OpenWithMenu path={project.path} onError={onError} onOpened={onOpened} />
+            <button
+              onClick={() => {
+                if (refreshing) return;
+                setRefreshing(true);
+                void onRefreshProject(project.path).finally(() => setRefreshing(false));
+              }}
+              disabled={refreshing}
+              title={refreshing ? t("refreshingProject") : t("refreshProject")}
+              className="shrink-0 rounded p-1 text-faint transition hover:bg-elevated hover:text-ink disabled:opacity-50"
+            >
+              <RefreshCw size={12} className={refreshing ? "animate-spin text-accent" : ""} />
+            </button>
+            <button
+              onClick={() => onOpenTerminal(project.path)}
+              title={t("openInTerminal")}
+              className="shrink-0 rounded p-1 text-faint transition hover:bg-elevated hover:text-ink"
+            >
+              <Terminal size={12} />
+            </button>
+            <OpenWithMenu
+              path={project.path}
+              defaultEditor={defaultEditor}
+              defaultTerminal={defaultTerminal}
+              onSetDefault={onSetDefaultOpener}
+              onError={onError}
+              onOpened={onOpened}
+            />
           </div>
         </div>
         <button
@@ -319,6 +369,65 @@ export function DetailPanel({
             <div>
               <Label large>{t("sectionState")}</Label>
               <StateFacts project={project} />
+            </div>
+
+            <div>
+              <Label large>{t("sectionHealth")}</Label>
+              <div className="space-y-1.5 rounded-lg border border-line bg-elevated/50 px-3 py-2">
+                {project.hasGit && (
+                  <Field label={t("healthGitEmail")} mono>
+                    {project.gitEmail ? (
+                      <button
+                        type="button"
+                        onClick={() => onSearchQuery(`email:${project.gitEmail}`)}
+                        className="text-left text-accent hover:underline"
+                      >
+                        {project.gitEmail}
+                      </button>
+                    ) : (
+                      <span className="font-sans text-faint">{t("healthGitEmailGlobal")}</span>
+                    )}
+                  </Field>
+                )}
+                {project.isWorktree && project.worktreeMain && (
+                  <Field label={t("worktreeMain")} mono>
+                    <button
+                      type="button"
+                      onClick={() => onReveal(project.worktreeMain!)}
+                      className="truncate text-left text-accent hover:underline"
+                      title={project.worktreeMain}
+                    >
+                      {project.worktreeMain}
+                    </button>
+                  </Field>
+                )}
+                {(project.state?.untracked ?? 0) > 0 && (
+                  <Field label={t("healthUntracked")}>
+                    <span className="text-warning">
+                      {t("healthUntrackedCount", { count: project.state?.untracked ?? 0 })}
+                    </span>
+                  </Field>
+                )}
+                {project.envFiles && project.envFiles.length > 0 && (
+                  <div className="pt-1">
+                    <div className="flex items-center gap-1.5 text-[11px] font-medium text-warning">
+                      <ShieldAlert size={12} className="shrink-0" />
+                      <span>{t("healthEnvFiles")}</span>
+                    </div>
+                    <div className="mt-1 flex flex-wrap gap-1">
+                      {project.envFiles.map((file) => (
+                        <span
+                          key={file}
+                          className="rounded border border-warning/30 bg-warning/10 px-1.5 py-px font-mono text-[10px] text-warning"
+                        >
+                          {file}
+                        </span>
+                      ))}
+                    </div>
+                    <p className="mt-1 text-[10px] text-faint">{t("healthEnvHint")}</p>
+                  </div>
+                )}
+              </div>
             </div>
 
             <div>
@@ -492,9 +601,9 @@ export function DetailPanel({
         )}
 
         {tab === "deps" && (
-          <div className="space-y-3">
+          <div className="space-y-4">
             {project.depGroups.length ? (
-              <>
+              <div className="space-y-2.5">
                 {project.depGroups.map((group) => (
                   <div key={`${group.class}/${group.tool}`} className="rounded-lg border border-line p-2.5">
                     <div className="flex items-baseline justify-between gap-2">
@@ -529,9 +638,33 @@ export function DetailPanel({
                     </div>
                   </div>
                 )}
-              </>
+              </div>
             ) : (
               <p className="text-[12px] text-faint">{t("noDeps")}</p>
+            )}
+
+            {project.dependencies && project.dependencies.length > 0 && (
+              <div>
+                <div className="flex items-baseline justify-between gap-2">
+                  <Label large>{t("sectionDependencies")}</Label>
+                  <span className="text-[10px] text-faint">
+                    {t("depsCount", { count: project.dependencies.length })}
+                  </span>
+                </div>
+                <p className="mb-2 text-[11px] text-faint">{t("depsClickToSearch")}</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {project.dependencies.map((dep) => (
+                    <button
+                      key={dep}
+                      type="button"
+                      onClick={() => onSearchQuery(`dep:${dep}`)}
+                      className="rounded-md border border-line bg-elevated px-2 py-0.5 font-mono text-[11px] text-muted transition hover:border-accent hover:text-accent"
+                    >
+                      {dep}
+                    </button>
+                  ))}
+                </div>
+              </div>
             )}
           </div>
         )}

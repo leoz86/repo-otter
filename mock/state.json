@@ -4,6 +4,12 @@
       "/Users/ada/Workspace",
       "/Users/ada/Archive"
     ],
+    "excludes": {
+      "/Users/ada/Workspace": [
+        "archives",
+        "tmp"
+      ]
+    },
     "tags": [
       {
         "name": "个人项目",
@@ -26,7 +32,11 @@
         "icon": "flask-conical"
       }
     ],
-    "projectTags": {},
+    "projectTags": {
+      "/Users/ada/Workspace/aurora-lab": [
+        "实验"
+      ]
+    },
     "tagOff": {},
     "rules": [
       {
@@ -37,7 +47,7 @@
           "acme"
         ],
         "enabled": true,
-        "matches": 0
+        "matches": 4
       },
       {
         "id": "rule-personal",
@@ -47,7 +57,7 @@
           "ada"
         ],
         "enabled": true,
-        "matches": 0
+        "matches": 5
       },
       {
         "id": "rule-open",
@@ -58,15 +68,41 @@
           "github.com/rust-lang"
         ],
         "enabled": true,
-        "matches": 0
+        "matches": 2
       }
     ],
     "maxDepth": 4,
+    "notes": {
+      "/Users/ada/Workspace/aurora-web": "主站与控制台前端，发布走 release/v2 分支",
+      "/Users/ada/Workspace/aurora-web-wt-auth": "Passkey 登录特性分支的并行 Worktree（不计入重复克隆）",
+      "/Users/ada/Workspace/aurora-api": "核心网关服务，生产环境部署于 Kubernetes",
+      "/Users/ada/Workspace/data-pipeline": "数仓 ETL 调度脚本",
+      "/Users/ada/Workspace/aurora-lab": "本地 LLM 量化评测实验（无远端仓库）"
+    },
+    "pinned": {
+      "/Users/ada/Workspace/aurora-web": true,
+      "/Users/ada/Workspace/aurora-api": true
+    },
+    "opened": {
+      "/Users/ada/Workspace/aurora-web": "2026-12-05T08:50:00Z",
+      "/Users/ada/Workspace/aurora-web-wt-auth": "2026-12-04T22:20:00Z",
+      "/Users/ada/Workspace/aurora-api": "2026-12-05T07:45:00Z"
+    },
+    "customOpeners": [
+      {
+        "id": "custom-nvim",
+        "name": "Neovim",
+        "kind": "editor",
+        "command": "nvim {path}"
+      }
+    ],
+    "defaultEditor": "cursor",
+    "defaultTerminal": "ghostty",
     "scans": {
       "/Users/ada/Workspace": {
         "path": "/Users/ada/Workspace",
-        "scannedAt": "2026-11-28T09:30:00Z",
-        "duration": 4200,
+        "scannedAt": "2026-12-05T09:30:00Z",
+        "duration": 38,
         "projects": [
           {
             "path": "/Users/ada/Workspace/aurora-web",
@@ -100,22 +136,68 @@
                 "files": 900,
                 "size": 3145728,
                 "color": "#663399"
+              },
+              {
+                "name": "HTML",
+                "files": 120,
+                "size": 2097152,
+                "color": "#e34c26"
               }
             ],
             "ecosystem": "Node.js",
             "stack": [
               "React",
-              "Vite",
-              "Tailwind",
+              "Next.js",
+              "Tailwind CSS",
               "Playwright"
             ],
             "manifests": [
               "package.json"
             ],
+            "dependencies": [
+              "next",
+              "react",
+              "react-dom",
+              "tailwindcss",
+              "typescript",
+              "zod",
+              "lucide-react",
+              "@playwright/test",
+              "vitest"
+            ],
+            "isWorktree": false,
+            "worktreeMain": "",
+            "gitEmail": "ada@personal.dev",
+            "envFiles": [
+              ".env.local",
+              ".env.production"
+            ],
             "readme": "",
-            "readmeName": "",
-            "readmeTitle": "",
-            "depGroups": [],
+            "readmeName": "README.md",
+            "readmeTitle": "aurora-web",
+            "depGroups": [
+              {
+                "class": "deps",
+                "tool": "node",
+                "size": 440401920,
+                "count": 2,
+                "path": "/Users/ada/Workspace/aurora-web/node_modules"
+              },
+              {
+                "class": "build",
+                "tool": "nextjs",
+                "size": 272629760,
+                "count": 1,
+                "path": "/Users/ada/Workspace/aurora-web/.next"
+              },
+              {
+                "class": "vcs",
+                "tool": "git",
+                "size": 96468992,
+                "count": 1,
+                "path": "/Users/ada/Workspace/aurora-web/.git"
+              }
+            ],
             "tags": [
               "个人项目"
             ],
@@ -124,10 +206,132 @@
               "个人项目"
             ],
             "offTags": [],
-            "modified": "2026-11-27T21:40:00Z",
-            "lastFile": "2026-11-27T21:40:00Z",
+            "modified": "2026-12-05T08:40:00Z",
+            "lastFile": "2026-12-05T08:40:00Z",
             "aiModels": [],
-            "aiModelSize": 0
+            "aiModelSize": 0,
+            "note": "主站与控制台前端，发布走 release/v2 分支",
+            "pinned": true,
+            "lastOpened": "2026-12-05T08:50:00Z",
+            "state": {
+              "path": "/Users/ada/Workspace/aurora-web",
+              "hasGit": true,
+              "branch": "main",
+              "dirty": true,
+              "changed": 4,
+              "untracked": 2,
+              "unpushed": 1,
+              "behind": 0,
+              "noRemote": false,
+              "lastCommit": "2026-12-05T08:20:00Z",
+              "lastCommitMessage": "feat: add command palette & dependency filter",
+              "checkedAt": "2026-12-05T09:30:00Z"
+            }
+          },
+          {
+            "path": "/Users/ada/Workspace/aurora-web-wt-auth",
+            "name": "aurora-web",
+            "nameSource": "git",
+            "remote": "git@github.com:ada/aurora-web.git",
+            "remoteWeb": "https://github.com/ada/aurora-web",
+            "host": "github.com",
+            "owner": "ada",
+            "branch": "feat/passkey-auth",
+            "hasGit": true,
+            "sourceSize": 18874368,
+            "depSize": 220200960,
+            "buildSize": 50331648,
+            "vcsSize": 0,
+            "ideSize": 1048576,
+            "cacheSize": 1048576,
+            "totalSize": 291504128,
+            "goCacheSize": 0,
+            "fileCount": 6400,
+            "primaryLang": "TypeScript",
+            "languages": [
+              {
+                "name": "TypeScript",
+                "files": 4210,
+                "size": 14680064,
+                "color": "#3178C6"
+              },
+              {
+                "name": "CSS",
+                "files": 900,
+                "size": 3145728,
+                "color": "#663399"
+              }
+            ],
+            "ecosystem": "Node.js",
+            "stack": [
+              "React",
+              "Next.js",
+              "Tailwind CSS"
+            ],
+            "manifests": [
+              "package.json"
+            ],
+            "dependencies": [
+              "next",
+              "react",
+              "react-dom",
+              "tailwindcss",
+              "zod"
+            ],
+            "isWorktree": true,
+            "worktreeMain": "/Users/ada/Workspace/aurora-web",
+            "gitEmail": "ada@personal.dev",
+            "envFiles": [
+              ".env.local"
+            ],
+            "readme": "",
+            "readmeName": "README.md",
+            "readmeTitle": "aurora-web",
+            "depGroups": [
+              {
+                "class": "deps",
+                "tool": "node",
+                "size": 220200960,
+                "count": 1,
+                "path": "/Users/ada/Workspace/aurora-web-wt-auth/node_modules"
+              },
+              {
+                "class": "build",
+                "tool": "nextjs",
+                "size": 50331648,
+                "count": 1,
+                "path": "/Users/ada/Workspace/aurora-web-wt-auth/.next"
+              }
+            ],
+            "tags": [
+              "个人项目"
+            ],
+            "manualTags": [],
+            "autoTags": [
+              "个人项目"
+            ],
+            "offTags": [],
+            "modified": "2026-12-04T22:15:00Z",
+            "lastFile": "2026-12-04T22:15:00Z",
+            "aiModels": [],
+            "aiModelSize": 0,
+            "note": "Passkey 登录特性分支的并行 Worktree（不计入重复克隆）",
+            "pinned": false,
+            "lastOpened": "2026-12-04T22:20:00Z",
+            "state": {
+              "path": "/Users/ada/Workspace/aurora-web-wt-auth",
+              "hasGit": true,
+              "branch": "feat/passkey-auth",
+              "dirty": true,
+              "changed": 2,
+              "untracked": 1,
+              "unpushed": 3,
+              "behind": 0,
+              "noRemote": false,
+              "lastCommit": "2026-12-04T22:10:00Z",
+              "lastCommitMessage": "wip: webauthn challenge verification",
+              "checkedAt": "2026-12-05T09:30:00Z"
+            }
           },
           {
             "path": "/Users/ada/Workspace/aurora-api",
@@ -146,7 +350,7 @@
             "ideSize": 1048576,
             "cacheSize": 409600,
             "totalSize": 245776384,
-            "goCacheSize": 0,
+            "goCacheSize": 327155712,
             "fileCount": 1420,
             "primaryLang": "Go",
             "languages": [
@@ -159,18 +363,39 @@
             ],
             "ecosystem": "Go",
             "stack": [
-              "Go",
               "Gin",
               "PostgreSQL",
-              "Redis"
+              "Redis",
+              "Docker"
             ],
             "manifests": [
-              "go.mod"
+              "go.mod",
+              "Dockerfile"
+            ],
+            "dependencies": [
+              "github.com/gin-gonic/gin",
+              "github.com/redis/go-redis/v9",
+              "github.com/lib/pq",
+              "go.uber.org/zap"
+            ],
+            "isWorktree": false,
+            "worktreeMain": "",
+            "gitEmail": "ada@acme.io",
+            "envFiles": [
+              ".env"
             ],
             "readme": "",
-            "readmeName": "",
-            "readmeTitle": "",
-            "depGroups": [],
+            "readmeName": "README.md",
+            "readmeTitle": "aurora-api",
+            "depGroups": [
+              {
+                "class": "vcs",
+                "tool": "git",
+                "size": 32505856,
+                "count": 1,
+                "path": "/Users/ada/Workspace/aurora-api/.git"
+              }
+            ],
             "tags": [
               "公司项目"
             ],
@@ -179,10 +404,27 @@
               "公司项目"
             ],
             "offTags": [],
-            "modified": "2026-11-26T09:12:00Z",
-            "lastFile": "2026-11-26T18:03:00Z",
+            "modified": "2026-12-04T19:12:00Z",
+            "lastFile": "2026-12-04T19:12:00Z",
             "aiModels": [],
-            "aiModelSize": 0
+            "aiModelSize": 0,
+            "note": "核心网关服务，生产环境部署于 Kubernetes",
+            "pinned": true,
+            "lastOpened": "2026-12-05T07:45:00Z",
+            "state": {
+              "path": "/Users/ada/Workspace/aurora-api",
+              "hasGit": true,
+              "branch": "main",
+              "dirty": false,
+              "changed": 0,
+              "untracked": 0,
+              "unpushed": 0,
+              "behind": 2,
+              "noRemote": false,
+              "lastCommit": "2026-12-04T18:03:00Z",
+              "lastCommitMessage": "perf: reduce redis pipeline allocations",
+              "checkedAt": "2026-12-05T09:30:00Z"
+            }
           },
           {
             "path": "/Users/ada/Workspace/cosmos-mobile",
@@ -221,10 +463,35 @@
             "manifests": [
               "pubspec.yaml"
             ],
+            "dependencies": [
+              "flutter_riverpod",
+              "dio",
+              "go_router",
+              "freezed"
+            ],
+            "isWorktree": false,
+            "worktreeMain": "",
+            "gitEmail": "ada@acme.io",
+            "envFiles": [],
             "readme": "",
-            "readmeName": "",
-            "readmeTitle": "",
-            "depGroups": [],
+            "readmeName": "README.md",
+            "readmeTitle": "cosmos-mobile",
+            "depGroups": [
+              {
+                "class": "deps",
+                "tool": "cocoapods",
+                "size": 356515840,
+                "count": 1,
+                "path": "/Users/ada/Workspace/cosmos-mobile/ios/Pods"
+              },
+              {
+                "class": "build",
+                "tool": "dart",
+                "size": 188743680,
+                "count": 1,
+                "path": "/Users/ada/Workspace/cosmos-mobile/.dart_tool"
+              }
+            ],
             "tags": [
               "公司项目"
             ],
@@ -233,10 +500,27 @@
               "公司项目"
             ],
             "offTags": [],
-            "modified": "2026-11-18T14:20:00Z",
-            "lastFile": "2026-11-25T11:02:00Z",
+            "modified": "2026-11-28T14:20:00Z",
+            "lastFile": "2026-12-01T11:02:00Z",
             "aiModels": [],
-            "aiModelSize": 0
+            "aiModelSize": 0,
+            "note": "",
+            "pinned": false,
+            "lastOpened": "",
+            "state": {
+              "path": "/Users/ada/Workspace/cosmos-mobile",
+              "hasGit": true,
+              "branch": "develop",
+              "dirty": false,
+              "changed": 0,
+              "untracked": 0,
+              "unpushed": 0,
+              "behind": 0,
+              "noRemote": false,
+              "lastCommit": "2026-12-01T10:30:00Z",
+              "lastCommitMessage": "chore: upgrade flutter sdk to 3.27",
+              "checkedAt": "2026-12-05T09:30:00Z"
+            }
           },
           {
             "path": "/Users/ada/Workspace/atlas-dashboard",
@@ -249,12 +533,12 @@
             "branch": "main",
             "hasGit": true,
             "sourceSize": 6291456,
-            "depSize": 92274688,
+            "depSize": 117440512,
             "buildSize": 35651584,
             "vcsSize": 23068672,
             "ideSize": 1048576,
             "cacheSize": 512000,
-            "totalSize": 158846976,
+            "totalSize": 184012800,
             "goCacheSize": 0,
             "fileCount": 3100,
             "primaryLang": "TypeScript",
@@ -270,15 +554,36 @@
             "stack": [
               "Vue",
               "Vite",
-              "ECharts"
+              "ECharts",
+              "Tailwind CSS"
             ],
             "manifests": [
               "package.json"
             ],
+            "dependencies": [
+              "vue",
+              "vite",
+              "echarts",
+              "tailwindcss",
+              "pinia",
+              "zod"
+            ],
+            "isWorktree": false,
+            "worktreeMain": "",
+            "gitEmail": "ada@personal.dev",
+            "envFiles": [],
             "readme": "",
-            "readmeName": "",
-            "readmeTitle": "",
-            "depGroups": [],
+            "readmeName": "README.md",
+            "readmeTitle": "atlas-dashboard",
+            "depGroups": [
+              {
+                "class": "deps",
+                "tool": "node",
+                "size": 117440512,
+                "count": 1,
+                "path": "/Users/ada/Workspace/atlas-dashboard/node_modules"
+              }
+            ],
             "tags": [
               "个人项目"
             ],
@@ -287,10 +592,14 @@
               "个人项目"
             ],
             "offTags": [],
-            "modified": "2026-11-22T16:05:00Z",
-            "lastFile": "2026-11-22T16:05:00Z",
+            "modified": "2026-11-29T16:05:00Z",
+            "lastFile": "2026-11-29T16:05:00Z",
             "aiModels": [],
-            "aiModelSize": 0
+            "aiModelSize": 0,
+            "note": "",
+            "pinned": false,
+            "lastOpened": "",
+            "state": null
           },
           {
             "path": "/Users/ada/Workspace/data-pipeline",
@@ -303,12 +612,12 @@
             "branch": "main",
             "hasGit": true,
             "sourceSize": 2097152,
-            "depSize": 100663296,
+            "depSize": 251658240,
             "buildSize": 8388608,
             "vcsSize": 14680064,
             "ideSize": 614400,
-            "cacheSize": 204800,
-            "totalSize": 126648320,
+            "cacheSize": 18874368,
+            "totalSize": 296312832,
             "goCacheSize": 0,
             "fileCount": 980,
             "primaryLang": "Python",
@@ -322,17 +631,48 @@
             ],
             "ecosystem": "Python",
             "stack": [
-              "Python",
-              "Airflow",
-              "DuckDB"
+              "FastAPI",
+              "Pandas",
+              "Pydantic",
+              "Docker"
             ],
             "manifests": [
-              "requirements.txt"
+              "pyproject.toml",
+              "Dockerfile"
+            ],
+            "dependencies": [
+              "fastapi",
+              "pandas",
+              "duckdb",
+              "pydantic",
+              "httpx",
+              "pytest"
+            ],
+            "isWorktree": false,
+            "worktreeMain": "",
+            "gitEmail": "ada@personal.dev",
+            "envFiles": [
+              ".env"
             ],
             "readme": "",
-            "readmeName": "",
-            "readmeTitle": "",
-            "depGroups": [],
+            "readmeName": "README.md",
+            "readmeTitle": "data-pipeline",
+            "depGroups": [
+              {
+                "class": "deps",
+                "tool": "python",
+                "size": 251658240,
+                "count": 1,
+                "path": "/Users/ada/Workspace/data-pipeline/.venv"
+              },
+              {
+                "class": "cache",
+                "tool": "pytest",
+                "size": 18874368,
+                "count": 1,
+                "path": "/Users/ada/Workspace/data-pipeline/.pytest_cache"
+              }
+            ],
             "tags": [
               "公司项目"
             ],
@@ -341,10 +681,14 @@
               "公司项目"
             ],
             "offTags": [],
-            "modified": "2026-11-19T10:30:00Z",
-            "lastFile": "2026-11-23T08:44:00Z",
+            "modified": "2026-11-25T10:30:00Z",
+            "lastFile": "2026-11-27T08:44:00Z",
             "aiModels": [],
-            "aiModelSize": 0
+            "aiModelSize": 0,
+            "note": "数仓 ETL 调度脚本",
+            "pinned": false,
+            "lastOpened": "",
+            "state": null
           },
           {
             "path": "/Users/ada/Workspace/lumen-cli",
@@ -358,11 +702,11 @@
             "hasGit": true,
             "sourceSize": 3145728,
             "depSize": 67108864,
-            "buildSize": 12582912,
+            "buildSize": 545259520,
             "vcsSize": 18874368,
             "ideSize": 409600,
             "cacheSize": 204800,
-            "totalSize": 102326272,
+            "totalSize": 635002880,
             "goCacheSize": 0,
             "fileCount": 1600,
             "primaryLang": "Rust",
@@ -376,70 +720,36 @@
             ],
             "ecosystem": "Rust",
             "stack": [
-              "Rust",
-              "Clap",
-              "Tokio"
+              "clap",
+              "Tokio",
+              "Serde"
             ],
             "manifests": [
               "Cargo.toml"
             ],
+            "dependencies": [
+              "clap",
+              "tokio",
+              "serde",
+              "serde_json",
+              "anyhow"
+            ],
+            "isWorktree": false,
+            "worktreeMain": "",
+            "gitEmail": "ada@personal.dev",
+            "envFiles": [],
             "readme": "",
-            "readmeName": "",
-            "readmeTitle": "",
-            "depGroups": [],
-            "tags": [
-              "个人项目"
-            ],
-            "manualTags": [],
-            "autoTags": [
-              "个人项目"
-            ],
-            "offTags": [],
-            "modified": "2026-11-15T09:00:00Z",
-            "lastFile": "2026-11-21T17:26:00Z",
-            "aiModels": [],
-            "aiModelSize": 0
-          },
-          {
-            "path": "/Users/ada/Workspace/vega-design",
-            "name": "vega-design",
-            "nameSource": "git",
-            "remote": "https://gitee.com/ada/vega-design.git",
-            "remoteWeb": "https://gitee.com/ada/vega-design",
-            "host": "gitee.com",
-            "owner": "ada",
-            "branch": "main",
-            "hasGit": true,
-            "sourceSize": 2097152,
-            "depSize": 12582912,
-            "buildSize": 2097152,
-            "vcsSize": 4194304,
-            "ideSize": 307200,
-            "cacheSize": 102400,
-            "totalSize": 21381120,
-            "goCacheSize": 0,
-            "fileCount": 640,
-            "primaryLang": "TypeScript",
-            "languages": [
+            "readmeName": "README.md",
+            "readmeTitle": "lumen-cli",
+            "depGroups": [
               {
-                "name": "TypeScript",
-                "files": 420,
-                "size": 1048576,
-                "color": "#3178C6"
+                "class": "build",
+                "tool": "rust",
+                "size": 545259520,
+                "count": 1,
+                "path": "/Users/ada/Workspace/lumen-cli/target"
               }
             ],
-            "ecosystem": "Node.js",
-            "stack": [
-              "TypeScript",
-              "Storybook"
-            ],
-            "manifests": [
-              "package.json"
-            ],
-            "readme": "",
-            "readmeName": "",
-            "readmeTitle": "",
-            "depGroups": [],
             "tags": [
               "个人项目"
             ],
@@ -448,10 +758,14 @@
               "个人项目"
             ],
             "offTags": [],
-            "modified": "2026-11-12T13:40:00Z",
-            "lastFile": "2026-11-16T12:00:00Z",
+            "modified": "2026-11-21T09:00:00Z",
+            "lastFile": "2026-11-21T17:26:00Z",
             "aiModels": [],
-            "aiModelSize": 0
+            "aiModelSize": 0,
+            "note": "",
+            "pinned": false,
+            "lastOpened": "",
+            "state": null
           },
           {
             "path": "/Users/ada/Workspace/aurora-lab",
@@ -483,22 +797,36 @@
             ],
             "ecosystem": "Python",
             "stack": [
-              "Python",
-              "PyTorch"
+              "PyTorch",
+              "AI 模型",
+              "GGUF"
             ],
             "manifests": [
               "requirements.txt"
             ],
+            "dependencies": [
+              "torch",
+              "transformers",
+              "httpx"
+            ],
+            "isWorktree": false,
+            "worktreeMain": "",
+            "gitEmail": "",
+            "envFiles": [],
             "readme": "",
-            "readmeName": "",
-            "readmeTitle": "",
+            "readmeName": "README.md",
+            "readmeTitle": "aurora-lab",
             "depGroups": [],
-            "tags": [],
-            "manualTags": [],
+            "tags": [
+              "实验"
+            ],
+            "manualTags": [
+              "实验"
+            ],
             "autoTags": [],
             "offTags": [],
-            "modified": "2025-06-11T10:00:00Z",
-            "lastFile": "2025-06-11T10:00:00Z",
+            "modified": "2025-05-11T10:00:00Z",
+            "lastFile": "2025-05-11T10:00:00Z",
             "aiModels": [
               {
                 "name": "qwen3-8b.gguf",
@@ -507,7 +835,11 @@
                 "format": "GGUF"
               }
             ],
-            "aiModelSize": 3221225472
+            "aiModelSize": 3221225472,
+            "note": "本地 LLM 量化评测实验（无远端仓库）",
+            "pinned": false,
+            "lastOpened": "",
+            "state": null
           },
           {
             "path": "/Users/ada/Workspace/notes-cli",
@@ -542,24 +874,33 @@
               "Shell"
             ],
             "manifests": [],
+            "dependencies": [],
+            "isWorktree": false,
+            "worktreeMain": "",
+            "gitEmail": "",
+            "envFiles": [],
             "readme": "",
-            "readmeName": "",
-            "readmeTitle": "",
+            "readmeName": "README.md",
+            "readmeTitle": "notes-cli",
             "depGroups": [],
             "tags": [],
             "manualTags": [],
             "autoTags": [],
             "offTags": [],
-            "modified": "2026-06-02T08:00:00Z",
-            "lastFile": "2026-06-02T08:00:00Z",
+            "modified": "2026-05-02T08:00:00Z",
+            "lastFile": "2026-05-02T08:00:00Z",
             "aiModels": [],
-            "aiModelSize": 0
+            "aiModelSize": 0,
+            "note": "",
+            "pinned": false,
+            "lastOpened": "",
+            "state": null
           }
         ],
         "folder": {
           "path": "/Users/ada/Workspace",
           "name": "Workspace",
-          "total": 5428506624,
+          "total": 6426136576,
           "entries": [
             {
               "name": "aurora-lab",
@@ -583,6 +924,27 @@
               "files": 5200
             },
             {
+              "name": "lumen-cli",
+              "path": "/Users/ada/Workspace/lumen-cli",
+              "size": 635002880,
+              "isProject": true,
+              "files": 1600
+            },
+            {
+              "name": "data-pipeline",
+              "path": "/Users/ada/Workspace/data-pipeline",
+              "size": 296312832,
+              "isProject": true,
+              "files": 980
+            },
+            {
+              "name": "aurora-web (WT)",
+              "path": "/Users/ada/Workspace/aurora-web-wt-auth",
+              "size": 291504128,
+              "isProject": true,
+              "files": 6400
+            },
+            {
               "name": "aurora-api",
               "path": "/Users/ada/Workspace/aurora-api",
               "size": 245776384,
@@ -592,30 +954,9 @@
             {
               "name": "atlas-dashboard",
               "path": "/Users/ada/Workspace/atlas-dashboard",
-              "size": 158846976,
+              "size": 184012800,
               "isProject": true,
               "files": 3100
-            },
-            {
-              "name": "data-pipeline",
-              "path": "/Users/ada/Workspace/data-pipeline",
-              "size": 126648320,
-              "isProject": true,
-              "files": 980
-            },
-            {
-              "name": "lumen-cli",
-              "path": "/Users/ada/Workspace/lumen-cli",
-              "size": 102326272,
-              "isProject": true,
-              "files": 1600
-            },
-            {
-              "name": "vega-design",
-              "path": "/Users/ada/Workspace/vega-design",
-              "size": 21381120,
-              "isProject": true,
-              "files": 640
             },
             {
               "name": "scratch",
@@ -632,14 +973,51 @@
               "files": 18
             }
           ],
-          "byCategory": [],
+          "byCategory": [
+            {
+              "name": "source",
+              "size": 3300278272,
+              "color": "#4f46e5",
+              "kind": "source"
+            },
+            {
+              "name": "deps",
+              "size": 1648361472,
+              "color": "#f59e0b",
+              "kind": "deps"
+            },
+            {
+              "name": "build",
+              "size": 1113587712,
+              "color": "#94a3b8",
+              "kind": "build"
+            },
+            {
+              "name": "vcs",
+              "size": 311427072,
+              "color": "#a78bfa",
+              "kind": "vcs"
+            },
+            {
+              "name": "cache",
+              "size": 25243648,
+              "color": "#a1a1aa",
+              "kind": "cache"
+            },
+            {
+              "name": "ide",
+              "size": 8364032,
+              "color": "#06b6d4",
+              "kind": "ide"
+            }
+          ],
           "byLanguage": []
         }
       },
       "/Users/ada/Archive": {
         "path": "/Users/ada/Archive",
-        "scannedAt": "2026-11-28T09:30:00Z",
-        "duration": 4200,
+        "scannedAt": "2026-12-05T09:30:00Z",
+        "duration": 38,
         "projects": [
           {
             "path": "/Users/ada/Archive/aurora-web",
@@ -672,15 +1050,40 @@
             "ecosystem": "Node.js",
             "stack": [
               "React",
-              "Vite"
+              "Next.js"
             ],
             "manifests": [
               "package.json"
             ],
+            "dependencies": [
+              "next",
+              "react",
+              "react-dom",
+              "tailwindcss"
+            ],
+            "isWorktree": false,
+            "worktreeMain": "",
+            "gitEmail": "ada@personal.dev",
+            "envFiles": [],
             "readme": "",
-            "readmeName": "",
-            "readmeTitle": "",
-            "depGroups": [],
+            "readmeName": "README.md",
+            "readmeTitle": "aurora-web",
+            "depGroups": [
+              {
+                "class": "deps",
+                "tool": "node",
+                "size": 408944640,
+                "count": 1,
+                "path": "/Users/ada/Archive/aurora-web/node_modules"
+              },
+              {
+                "class": "build",
+                "tool": "nextjs",
+                "size": 220200960,
+                "count": 1,
+                "path": "/Users/ada/Archive/aurora-web/.next"
+              }
+            ],
             "tags": [
               "个人项目"
             ],
@@ -692,60 +1095,11 @@
             "modified": "2026-03-02T11:00:00Z",
             "lastFile": "2026-03-02T11:00:00Z",
             "aiModels": [],
-            "aiModelSize": 0
-          },
-          {
-            "path": "/Users/ada/Archive/prism-docs",
-            "name": "prism-docs",
-            "nameSource": "git",
-            "remote": "git@github.com:acme/prism-docs.git",
-            "remoteWeb": "https://github.com/acme/prism-docs",
-            "host": "github.com",
-            "owner": "acme",
-            "branch": "main",
-            "hasGit": true,
-            "sourceSize": 1228800,
-            "depSize": 4194304,
-            "buildSize": 1048576,
-            "vcsSize": 3145728,
-            "ideSize": 204800,
-            "cacheSize": 0,
-            "totalSize": 9822208,
-            "goCacheSize": 0,
-            "fileCount": 520,
-            "primaryLang": "Markdown",
-            "languages": [
-              {
-                "name": "Markdown",
-                "files": 320,
-                "size": 921600,
-                "color": "#083fa1"
-              }
-            ],
-            "ecosystem": "",
-            "stack": [
-              "Markdown",
-              "VitePress"
-            ],
-            "manifests": [
-              "package.json"
-            ],
-            "readme": "",
-            "readmeName": "",
-            "readmeTitle": "",
-            "depGroups": [],
-            "tags": [
-              "公司项目"
-            ],
-            "manualTags": [],
-            "autoTags": [
-              "公司项目"
-            ],
-            "offTags": [],
-            "modified": "2026-01-08T09:00:00Z",
-            "lastFile": "2026-05-02T09:00:00Z",
-            "aiModels": [],
-            "aiModelSize": 0
+            "aiModelSize": 0,
+            "note": "",
+            "pinned": false,
+            "lastOpened": "",
+            "state": null
           },
           {
             "path": "/Users/ada/Archive/old-etl",
@@ -758,12 +1112,12 @@
             "branch": "master",
             "hasGit": true,
             "sourceSize": 4194304,
-            "depSize": 125829120,
+            "depSize": 193986560,
             "buildSize": 0,
             "vcsSize": 27262976,
             "ideSize": 409600,
-            "cacheSize": 204800,
-            "totalSize": 157900800,
+            "cacheSize": 12582912,
+            "totalSize": 238436352,
             "goCacheSize": 0,
             "fileCount": 860,
             "primaryLang": "Python",
@@ -777,16 +1131,33 @@
             ],
             "ecosystem": "Python",
             "stack": [
-              "Python",
-              "Pandas"
+              "Pandas",
+              "SQLAlchemy"
             ],
             "manifests": [
               "requirements.txt"
             ],
+            "dependencies": [
+              "pandas",
+              "sqlalchemy",
+              "psycopg2"
+            ],
+            "isWorktree": false,
+            "worktreeMain": "",
+            "gitEmail": "ada@acme.io",
+            "envFiles": [],
             "readme": "",
-            "readmeName": "",
-            "readmeTitle": "",
-            "depGroups": [],
+            "readmeName": "README.md",
+            "readmeTitle": "old-etl",
+            "depGroups": [
+              {
+                "class": "deps",
+                "tool": "python",
+                "size": 193986560,
+                "count": 1,
+                "path": "/Users/ada/Archive/old-etl/.venv"
+              }
+            ],
             "tags": [
               "公司项目"
             ],
@@ -798,60 +1169,11 @@
             "modified": "2024-01-08T09:00:00Z",
             "lastFile": "2024-01-08T09:00:00Z",
             "aiModels": [],
-            "aiModelSize": 0
-          },
-          {
-            "path": "/Users/ada/Archive/vue-starter",
-            "name": "vue-starter",
-            "nameSource": "git",
-            "remote": "git@github.com:vuejs/vue-starter.git",
-            "remoteWeb": "https://github.com/vuejs/vue-starter",
-            "host": "github.com",
-            "owner": "vuejs",
-            "branch": "main",
-            "hasGit": true,
-            "sourceSize": 1048576,
-            "depSize": 31457280,
-            "buildSize": 2097152,
-            "vcsSize": 8388608,
-            "ideSize": 204800,
-            "cacheSize": 0,
-            "totalSize": 43196416,
-            "goCacheSize": 0,
-            "fileCount": 420,
-            "primaryLang": "TypeScript",
-            "languages": [
-              {
-                "name": "TypeScript",
-                "files": 320,
-                "size": 716800,
-                "color": "#3178C6"
-              }
-            ],
-            "ecosystem": "Node.js",
-            "stack": [
-              "Vue",
-              "Vite"
-            ],
-            "manifests": [
-              "package.json"
-            ],
-            "readme": "",
-            "readmeName": "",
-            "readmeTitle": "",
-            "depGroups": [],
-            "tags": [
-              "开源项目"
-            ],
-            "manualTags": [],
-            "autoTags": [
-              "开源项目"
-            ],
-            "offTags": [],
-            "modified": "2026-02-11T09:00:00Z",
-            "lastFile": "2026-02-11T09:00:00Z",
-            "aiModels": [],
-            "aiModelSize": 0
+            "aiModelSize": 0,
+            "note": "",
+            "pinned": false,
+            "lastOpened": "",
+            "state": null
           },
           {
             "path": "/Users/ada/Archive/rustlings",
@@ -865,11 +1187,11 @@
             "hasGit": true,
             "sourceSize": 6291456,
             "depSize": 20971520,
-            "buildSize": 0,
+            "buildSize": 398458880,
             "vcsSize": 41943040,
             "ideSize": 0,
             "cacheSize": 0,
-            "totalSize": 69206016,
+            "totalSize": 467664896,
             "goCacheSize": 0,
             "fileCount": 2600,
             "primaryLang": "Rust",
@@ -889,10 +1211,26 @@
             "manifests": [
               "Cargo.toml"
             ],
+            "dependencies": [
+              "clap",
+              "notify"
+            ],
+            "isWorktree": false,
+            "worktreeMain": "",
+            "gitEmail": "",
+            "envFiles": [],
             "readme": "",
-            "readmeName": "",
-            "readmeTitle": "",
-            "depGroups": [],
+            "readmeName": "README.md",
+            "readmeTitle": "rustlings",
+            "depGroups": [
+              {
+                "class": "build",
+                "tool": "rust",
+                "size": 398458880,
+                "count": 1,
+                "path": "/Users/ada/Archive/rustlings/target"
+              }
+            ],
             "tags": [
               "开源项目"
             ],
@@ -901,16 +1239,93 @@
               "开源项目"
             ],
             "offTags": [],
-            "modified": "2025-12-20T09:00:00Z",
-            "lastFile": "2026-04-18T09:00:00Z",
+            "modified": "2025-04-18T09:00:00Z",
+            "lastFile": "2025-04-18T09:00:00Z",
             "aiModels": [],
-            "aiModelSize": 0
+            "aiModelSize": 0,
+            "note": "",
+            "pinned": false,
+            "lastOpened": "",
+            "state": null
+          },
+          {
+            "path": "/Users/ada/Archive/vue-starter",
+            "name": "vue-starter",
+            "nameSource": "git",
+            "remote": "git@github.com:vuejs/vue-starter.git",
+            "remoteWeb": "https://github.com/vuejs/vue-starter",
+            "host": "github.com",
+            "owner": "vuejs",
+            "branch": "main",
+            "hasGit": true,
+            "sourceSize": 1048576,
+            "depSize": 71303168,
+            "buildSize": 14680064,
+            "vcsSize": 8388608,
+            "ideSize": 204800,
+            "cacheSize": 0,
+            "totalSize": 95625216,
+            "goCacheSize": 0,
+            "fileCount": 420,
+            "primaryLang": "TypeScript",
+            "languages": [
+              {
+                "name": "TypeScript",
+                "files": 320,
+                "size": 716800,
+                "color": "#3178C6"
+              }
+            ],
+            "ecosystem": "Node.js",
+            "stack": [
+              "Vue",
+              "Vite"
+            ],
+            "manifests": [
+              "package.json"
+            ],
+            "dependencies": [
+              "vue",
+              "vite"
+            ],
+            "isWorktree": false,
+            "worktreeMain": "",
+            "gitEmail": "",
+            "envFiles": [],
+            "readme": "",
+            "readmeName": "README.md",
+            "readmeTitle": "vue-starter",
+            "depGroups": [
+              {
+                "class": "deps",
+                "tool": "node",
+                "size": 71303168,
+                "count": 1,
+                "path": "/Users/ada/Archive/vue-starter/node_modules"
+              }
+            ],
+            "tags": [
+              "开源项目"
+            ],
+            "manualTags": [],
+            "autoTags": [
+              "开源项目"
+            ],
+            "offTags": [],
+            "modified": "2026-02-11T09:00:00Z",
+            "lastFile": "2026-02-11T09:00:00Z",
+            "aiModels": [],
+            "aiModelSize": 0,
+            "note": "",
+            "pinned": false,
+            "lastOpened": "",
+            "state": null
           }
         ],
         "folder": {
           "path": "/Users/ada/Archive",
           "name": "Archive",
-          "total": 1042440192,
+          "total": 1564041216,
           "entries": [
             {
               "name": "aurora-web",
@@ -920,23 +1335,23 @@
               "files": 9100
             },
             {
-              "name": "old-etl",
-              "path": "/Users/ada/Archive/old-etl",
-              "size": 157900800,
-              "isProject": true,
-              "files": 860
-            },
-            {
               "name": "rustlings",
               "path": "/Users/ada/Archive/rustlings",
-              "size": 69206016,
+              "size": 467664896,
               "isProject": true,
               "files": 2600
             },
             {
+              "name": "old-etl",
+              "path": "/Users/ada/Archive/old-etl",
+              "size": 238436352,
+              "isProject": true,
+              "files": 860
+            },
+            {
               "name": "vue-starter",
               "path": "/Users/ada/Archive/vue-starter",
-              "size": 43196416,
+              "size": 95625216,
               "isProject": true,
               "files": 420
             },
@@ -946,16 +1361,46 @@
               "size": 18874368,
               "isProject": false,
               "files": 240
-            },
-            {
-              "name": "prism-docs",
-              "path": "/Users/ada/Archive/prism-docs",
-              "size": 9822208,
-              "isProject": true,
-              "files": 520
             }
           ],
-          "byCategory": [],
+          "byCategory": [
+            {
+              "name": "deps",
+              "size": 695205888,
+              "color": "#f59e0b",
+              "kind": "deps"
+            },
+            {
+              "name": "build",
+              "size": 633339904,
+              "color": "#94a3b8",
+              "kind": "build"
+            },
+            {
+              "name": "vcs",
+              "size": 169869312,
+              "color": "#a78bfa",
+              "kind": "vcs"
+            },
+            {
+              "name": "source",
+              "size": 29360128,
+              "color": "#4f46e5",
+              "kind": "source"
+            },
+            {
+              "name": "cache",
+              "size": 14680064,
+              "color": "#a1a1aa",
+              "kind": "cache"
+            },
+            {
+              "name": "ide",
+              "size": 2711552,
+              "color": "#06b6d4",
+              "kind": "ide"
+            }
+          ],
           "byLanguage": []
         }
       }
@@ -964,48 +1409,334 @@
     "theme": "light",
     "sidebar": true
   },
+  "reclaim": {
+    "duplicates": [
+      {
+        "name": "aurora-web",
+        "remote": "https://github.com/ada/aurora-web",
+        "keep": "/Users/ada/Workspace/aurora-web",
+        "reclaim": 743440384,
+        "copies": [
+          {
+            "path": "/Users/ada/Workspace/aurora-web",
+            "size": 833617920,
+            "root": "/Users/ada/Workspace",
+            "modified": "2026-12-05T08:40:00Z"
+          },
+          {
+            "path": "/Users/ada/Archive/aurora-web",
+            "size": 743440384,
+            "root": "/Users/ada/Archive",
+            "modified": "2026-03-02T11:00:00Z"
+          }
+        ]
+      }
+    ],
+    "caches": [
+      {
+        "key": "npm",
+        "path": "/Users/ada/.npm",
+        "size": 1240000000,
+        "files": 41200,
+        "exists": true,
+        "cleanCommand": "npm cache clean --force",
+        "canTrash": false
+      },
+      {
+        "key": "go",
+        "path": "/Users/ada/go/pkg/mod",
+        "size": 860000000,
+        "files": 22400,
+        "exists": true,
+        "cleanCommand": "go clean -modcache",
+        "canTrash": false
+      },
+      {
+        "key": "pnpm",
+        "path": "/Users/ada/.pnpm-store",
+        "size": 680000000,
+        "files": 18600,
+        "exists": true,
+        "cleanCommand": "pnpm store prune",
+        "canTrash": false
+      },
+      {
+        "key": "gradle",
+        "path": "/Users/ada/.gradle/caches",
+        "size": 512000000,
+        "files": 9800,
+        "exists": true,
+        "cleanCommand": "",
+        "canTrash": false
+      },
+      {
+        "key": "xcode",
+        "path": "/Users/ada/Library/Developer/Xcode/DerivedData",
+        "size": 420000000,
+        "files": 6900,
+        "exists": true,
+        "cleanCommand": "",
+        "canTrash": true
+      },
+      {
+        "key": "homebrew",
+        "path": "/Users/ada/Library/Caches/Homebrew",
+        "size": 215000000,
+        "files": 480,
+        "exists": true,
+        "cleanCommand": "brew cleanup -s",
+        "canTrash": false
+      },
+      {
+        "key": "pip",
+        "path": "/Users/ada/Library/Caches/pip",
+        "size": 96000000,
+        "files": 3100,
+        "exists": true,
+        "cleanCommand": "pip cache purge",
+        "canTrash": false
+      }
+    ],
+    "stale": [
+      {
+        "path": "/Users/ada/Workspace/aurora-lab",
+        "name": "aurora-lab",
+        "size": 3221225472,
+        "root": "/Users/ada/Workspace",
+        "remote": "",
+        "lastCommit": "2025-05-11T10:00:00Z",
+        "days": 573,
+        "local": true
+      },
+      {
+        "path": "/Users/ada/Archive/aurora-web",
+        "name": "aurora-web",
+        "size": 743440384,
+        "root": "/Users/ada/Archive",
+        "remote": "git@github.com:ada/aurora-web.git",
+        "lastCommit": "2026-03-02T11:00:00Z",
+        "days": 278,
+        "local": false
+      },
+      {
+        "path": "/Users/ada/Archive/rustlings",
+        "name": "rustlings",
+        "size": 467664896,
+        "root": "/Users/ada/Archive",
+        "remote": "git@github.com:rust-lang/rustlings.git",
+        "lastCommit": "2025-04-18T09:00:00Z",
+        "days": 596,
+        "local": false
+      },
+      {
+        "path": "/Users/ada/Archive/old-etl",
+        "name": "old-etl",
+        "size": 238026752,
+        "root": "/Users/ada/Archive",
+        "remote": "git@github.com:acme/old-etl.git",
+        "lastCommit": "2024-01-08T09:00:00Z",
+        "days": 697,
+        "local": false
+      }
+    ],
+    "bigFiles": [
+      {
+        "path": "/Users/ada/Workspace/aurora-lab/qwen3-8b.gguf",
+        "name": "qwen3-8b.gguf",
+        "size": 3221225472,
+        "project": "aurora-lab",
+        "root": "/Users/ada/Workspace"
+      },
+      {
+        "path": "/Users/ada/Workspace/aurora-web/node_modules/next/dist/compiled/webpack/bundle.js",
+        "name": "bundle.js",
+        "size": 44040192,
+        "project": "aurora-web",
+        "root": "/Users/ada/Workspace"
+      },
+      {
+        "path": "/Users/ada/Workspace/aurora-web/.next/cache/webpack/9f2a.pack",
+        "name": "9f2a.pack",
+        "size": 29360128,
+        "project": "aurora-web",
+        "root": "/Users/ada/Workspace"
+      },
+      {
+        "path": "/Users/ada/Archive/aurora-web/.git/objects/pack/pack-8f2.pack",
+        "name": "pack-8f2.pack",
+        "size": 23068672,
+        "project": "aurora-web",
+        "root": "/Users/ada/Archive"
+      }
+    ],
+    "cleanable": [
+      {
+        "path": "/Users/ada/Workspace/lumen-cli/target",
+        "projectPath": "/Users/ada/Workspace/lumen-cli",
+        "projectName": "lumen-cli",
+        "root": "/Users/ada/Workspace",
+        "name": "target",
+        "class": "build",
+        "tool": "rust",
+        "size": 545259520,
+        "days": 14,
+        "stale": false
+      },
+      {
+        "path": "/Users/ada/Workspace/aurora-web/node_modules",
+        "projectPath": "/Users/ada/Workspace/aurora-web",
+        "projectName": "aurora-web",
+        "root": "/Users/ada/Workspace",
+        "name": "node_modules",
+        "class": "deps",
+        "tool": "node",
+        "size": 440401920,
+        "days": 0,
+        "stale": false
+      },
+      {
+        "path": "/Users/ada/Archive/aurora-web/node_modules",
+        "projectPath": "/Users/ada/Archive/aurora-web",
+        "projectName": "aurora-web",
+        "root": "/Users/ada/Archive",
+        "name": "node_modules",
+        "class": "deps",
+        "tool": "node",
+        "size": 408944640,
+        "days": 278,
+        "stale": true
+      },
+      {
+        "path": "/Users/ada/Archive/rustlings/target",
+        "projectPath": "/Users/ada/Archive/rustlings",
+        "projectName": "rustlings",
+        "root": "/Users/ada/Archive",
+        "name": "target",
+        "class": "build",
+        "tool": "rust",
+        "size": 398458880,
+        "days": 596,
+        "stale": true
+      },
+      {
+        "path": "/Users/ada/Workspace/aurora-web/.next",
+        "projectPath": "/Users/ada/Workspace/aurora-web",
+        "projectName": "aurora-web",
+        "root": "/Users/ada/Workspace",
+        "name": ".next",
+        "class": "build",
+        "tool": "nextjs",
+        "size": 272629760,
+        "days": 0,
+        "stale": false
+      },
+      {
+        "path": "/Users/ada/Archive/aurora-web/.next",
+        "projectPath": "/Users/ada/Archive/aurora-web",
+        "projectName": "aurora-web",
+        "root": "/Users/ada/Archive",
+        "name": ".next",
+        "class": "build",
+        "tool": "nextjs",
+        "size": 220200960,
+        "days": 278,
+        "stale": true
+      },
+      {
+        "path": "/Users/ada/Archive/old-etl/.venv",
+        "projectPath": "/Users/ada/Archive/old-etl",
+        "projectName": "old-etl",
+        "root": "/Users/ada/Archive",
+        "name": ".venv",
+        "class": "deps",
+        "tool": "python",
+        "size": 193986560,
+        "days": 697,
+        "stale": true
+      },
+      {
+        "path": "/Users/ada/Archive/vue-starter/node_modules",
+        "projectPath": "/Users/ada/Archive/vue-starter",
+        "projectName": "vue-starter",
+        "root": "/Users/ada/Archive",
+        "name": "node_modules",
+        "class": "deps",
+        "tool": "node",
+        "size": 71303168,
+        "days": 297,
+        "stale": true
+      }
+    ],
+    "cleanableSize": 2551185408,
+    "duplicated": 743440384,
+    "cached": 4023000000,
+    "reclaim": 4766440384,
+    "scannedAt": "2026-12-05T09:30:00Z",
+    "canceled": false
+  },
   "caches": [
     {
       "key": "npm",
       "path": "/Users/ada/.npm",
       "size": 1240000000,
       "files": 41200,
-      "exists": true
+      "exists": true,
+      "cleanCommand": "npm cache clean --force",
+      "canTrash": false
     },
     {
       "key": "go",
       "path": "/Users/ada/go/pkg/mod",
       "size": 860000000,
       "files": 22400,
-      "exists": true
+      "exists": true,
+      "cleanCommand": "go clean -modcache",
+      "canTrash": false
+    },
+    {
+      "key": "pnpm",
+      "path": "/Users/ada/.pnpm-store",
+      "size": 680000000,
+      "files": 18600,
+      "exists": true,
+      "cleanCommand": "pnpm store prune",
+      "canTrash": false
     },
     {
       "key": "gradle",
       "path": "/Users/ada/.gradle/caches",
       "size": 512000000,
       "files": 9800,
-      "exists": true
+      "exists": true,
+      "cleanCommand": "",
+      "canTrash": false
+    },
+    {
+      "key": "xcode",
+      "path": "/Users/ada/Library/Developer/Xcode/DerivedData",
+      "size": 420000000,
+      "files": 6900,
+      "exists": true,
+      "cleanCommand": "",
+      "canTrash": true
+    },
+    {
+      "key": "homebrew",
+      "path": "/Users/ada/Library/Caches/Homebrew",
+      "size": 215000000,
+      "files": 480,
+      "exists": true,
+      "cleanCommand": "brew cleanup -s",
+      "canTrash": false
     },
     {
       "key": "pip",
       "path": "/Users/ada/Library/Caches/pip",
       "size": 96000000,
       "files": 3100,
-      "exists": true
-    },
-    {
-      "key": "xcode",
-      "path": "/Users/ada/Library/Developer/Xcode/DerivedData",
-      "size": 38000000,
-      "files": 1900,
-      "exists": true
-    },
-    {
-      "key": "bun",
-      "path": "/Users/ada/.bun/install/cache",
-      "size": 21000000,
-      "files": 1200,
-      "exists": true
+      "exists": true,
+      "cleanCommand": "pip cache purge",
+      "canTrash": false
     }
   ],
   "bigFiles": [
@@ -1036,13 +1767,107 @@
       "size": 23068672,
       "project": "aurora-web",
       "root": "/Users/ada/Archive"
+    }
+  ],
+  "editors": [
+    {
+      "id": "cursor",
+      "name": "Cursor",
+      "kind": "editor",
+      "custom": false,
+      "command": "cursor",
+      "installed": true,
+      "path": "/Applications/Cursor.app/Contents/Resources/app/bin/cursor"
     },
     {
-      "path": "/Users/ada/Workspace/cosmos-mobile/.pub-cache/hosted/pub.dev/isar-3.1.0+1.tar.gz",
-      "name": "isar-3.1.0+1.tar.gz",
-      "size": 9437184,
-      "project": "cosmos-mobile",
-      "root": "/Users/ada/Workspace"
+      "id": "vscode",
+      "name": "Visual Studio Code",
+      "kind": "editor",
+      "custom": false,
+      "command": "code",
+      "installed": true,
+      "path": "/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code"
+    },
+    {
+      "id": "zed",
+      "name": "Zed",
+      "kind": "editor",
+      "custom": false,
+      "command": "zed",
+      "installed": true,
+      "path": "/Applications/Zed.app/Contents/MacOS/zed"
+    },
+    {
+      "id": "goland",
+      "name": "GoLand",
+      "kind": "editor",
+      "custom": false,
+      "command": "goland",
+      "installed": true,
+      "path": "/Applications/GoLand.app/Contents/bin/goland"
+    },
+    {
+      "id": "windsurf",
+      "name": "Windsurf",
+      "kind": "editor",
+      "custom": false,
+      "command": "windsurf",
+      "installed": false,
+      "path": ""
+    },
+    {
+      "id": "idea",
+      "name": "IntelliJ IDEA",
+      "kind": "editor",
+      "custom": false,
+      "command": "idea",
+      "installed": false,
+      "path": ""
+    },
+    {
+      "id": "ghostty",
+      "name": "Ghostty",
+      "kind": "terminal",
+      "custom": false,
+      "command": "ghostty",
+      "installed": true,
+      "path": "/Applications/Ghostty.app"
+    },
+    {
+      "id": "iterm2",
+      "name": "iTerm2",
+      "kind": "terminal",
+      "custom": false,
+      "command": "iTerm.app",
+      "installed": true,
+      "path": "/Applications/iTerm.app"
+    },
+    {
+      "id": "terminal-macos",
+      "name": "Terminal",
+      "kind": "terminal",
+      "custom": false,
+      "command": "Terminal.app",
+      "installed": true,
+      "path": "/System/Applications/Utilities/Terminal.app"
+    },
+    {
+      "id": "warp",
+      "name": "Warp",
+      "kind": "terminal",
+      "custom": false,
+      "command": "warp",
+      "installed": false,
+      "path": ""
+    },
+    {
+      "id": "custom-nvim",
+      "name": "Neovim",
+      "kind": "editor",
+      "custom": true,
+      "command": "nvim {path}",
+      "installed": true,
+      "path": "nvim {path}"
     }
   ]
 }

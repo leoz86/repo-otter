@@ -247,6 +247,9 @@ func Measure(dir string, opts model.ScanOptions) model.Project {
 	p.Host = git.Host
 	p.Owner = git.Owner
 	p.Branch = git.Branch
+	p.IsWorktree = git.IsWorktree
+	p.WorktreeMain = git.WorktreeMain
+	p.GitEmail = git.Email
 	p.Name = filepath.Base(dir)
 	p.NameSource = "folder"
 	if git.Repo != "" {
@@ -258,6 +261,8 @@ func Measure(dir string, opts model.ScanOptions) model.Project {
 	p.Ecosystem = stack.Ecosystem
 	p.Stack = stack.Stack
 	p.Manifests = stack.Manifests
+	p.Dependencies = stack.Dependencies
+	p.EnvFiles = findEnvFiles(dir)
 
 	// A project that holds the weights of a model says so in its stack.
 	if len(p.AIModels) > 0 {
@@ -436,5 +441,36 @@ func sortGroups(groups map[string]*model.DepGroup) []model.DepGroup {
 		}
 		return out[i].Class < out[j].Class
 	})
+	return out
+}
+
+// findEnvFiles lists local environment files in the project root (such as .env
+// or .env.local), skipping template/example files that do not hold secrets.
+func findEnvFiles(dir string) []string {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, e := range entries {
+		if e.IsDir() {
+			continue
+		}
+		name := e.Name()
+		lower := strings.ToLower(name)
+		if lower != ".env" && !strings.HasPrefix(lower, ".env.") {
+			continue
+		}
+		if strings.HasSuffix(lower, ".example") ||
+			strings.HasSuffix(lower, ".sample") ||
+			strings.HasSuffix(lower, ".template") ||
+			strings.HasSuffix(lower, ".dist") ||
+			strings.HasSuffix(lower, ".defaults") ||
+			strings.HasSuffix(lower, ".schema") {
+			continue
+		}
+		out = append(out, name)
+	}
+	sort.Strings(out)
 	return out
 }

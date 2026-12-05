@@ -153,7 +153,8 @@ func (s *RepoService) scanProjects(ctx context.Context, opts model.ScanOptions, 
 
 		// Find the projects of this directory, and tell the page how far
 		// the search has come.
-		dirs, visited := project.Find(rootPath, opts.MaxDepth, opts.IncludeHidden,
+		excludes := s.store.RootExcludes(rootPath)
+		dirs, visited := project.FindWithExcludes(rootPath, opts.MaxDepth, opts.IncludeHidden, excludes,
 			func(seen, found int) {
 				s.report(id, ScanProgress{
 					Phase:     phaseSearch,
@@ -378,6 +379,32 @@ func (s *RepoService) measureDirs(ctx context.Context, id int64, dirs []string,
 		}
 	}
 	return measured, nil
+}
+
+// RefreshProject re-measures a single project on disk (size, stack,
+// dependencies, git state, worktree and health signals) and updates the cached
+// scan in place without rescanning the entire root directory.
+func (s *RepoService) RefreshProject(path string) (model.Project, error) {
+	if err := s.setup(); err != nil {
+		return model.Project{}, err
+	}
+	info, err := os.Stat(path)
+	if err != nil || !info.IsDir() {
+		return model.Project{}, os.ErrNotExist
+	}
+	opts := model.ScanOptions{
+		MaxDepth:       s.store.MaxDepth(),
+		IncludeGoCache: true,
+	}
+	p := project.Measure(path, opts)
+	if state := gitx.ComputeState(path); state.HasGit {
+		p.State = &state
+	}
+	s.applyTags(&p)
+	applyOneMeta(s.metaMap(), &p)
+	s.remember(p)
+	_ = s.store.UpdateCachedProject(p)
+	return p, nil
 }
 
 // workerCount is how many projects are measured at the same time.

@@ -33,6 +33,7 @@ interface Props {
   canScan: boolean;
   onScan: () => void;
   onCancel: () => void;
+  onOpenPalette: () => void;
 }
 
 /** TopBar is the bar at the top of the window. */
@@ -50,6 +51,7 @@ export function TopBar({
   canScan,
   onScan,
   onCancel,
+  onOpenPalette,
 }: Props) {
   const { t } = useI18n();
 
@@ -95,16 +97,30 @@ export function TopBar({
           value={query}
           onChange={(e) => onQuery(e.target.value)}
           placeholder={t("searchPlaceholder")}
-          className="w-full rounded-lg border border-line bg-elevated py-1.5 pr-7 pl-8 text-[12px] outline-none focus:border-accent"
+          title={t("searchTips")}
+          className="w-full rounded-lg border border-line bg-elevated py-1.5 pr-16 pl-8 text-[12px] outline-none focus:border-accent"
         />
-        {query && (
+        <div className="absolute top-1/2 right-2 flex -translate-y-1/2 items-center gap-1">
+          {query && (
+            <button
+              type="button"
+              onClick={() => onQuery("")}
+              className="rounded p-0.5 text-faint hover:text-ink"
+            >
+              <X size={12} />
+            </button>
+          )}
           <button
-            onClick={() => onQuery("")}
-            className="absolute top-1/2 right-2 -translate-y-1/2 text-faint hover:text-ink"
+            type="button"
+            onClick={onOpenPalette}
+            title={t("commandPaletteTrigger")}
+            className="rounded border border-line bg-panel px-1.5 py-px font-mono text-[10px] text-faint transition hover:border-accent hover:text-ink"
           >
-            <X size={12} />
+            {typeof navigator !== "undefined" && /Mac|iPhone|iPad/i.test(navigator.platform)
+              ? "⌘K"
+              : "Ctrl+K"}
           </button>
-        )}
+        </div>
       </div>
 
       <div className="ml-auto flex items-center gap-2">
