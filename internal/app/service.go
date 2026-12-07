@@ -83,6 +83,12 @@ type RepoService struct {
 	reclaimCancel context.CancelFunc
 	// reclaimID tells the reclaim reports apart.
 	reclaimID int64
+
+	// trayMu guards the platform login-item and tray callbacks.
+	trayMu            sync.RWMutex
+	openAtLoginReader func() bool
+	openAtLoginWriter func(bool) error
+	traySync          func()
 }
 
 // setup loads the settings the first time the service is used.
@@ -381,7 +387,78 @@ func (s *RepoService) Settings() model.Settings {
 	if err := s.setup(); err != nil {
 		return model.Settings{Lang: model.LangZhCN, Theme: model.ThemeSystem, MaxDepth: 4}
 	}
-	return s.store.Settings()
+	settings := s.store.Settings()
+	settings.OpenAtLogin = s.openAtLoginState()
+	return settings
+}
+
+func (s *RepoService) currentLang() string {
+	if err := s.setup(); err != nil {
+		return model.LangZhCN
+	}
+	return s.store.Settings().Lang
+}
+
+// openAtLoginState reports the live OS login-item status when the desktop app
+// is running, falling back to the stored preference in tests or before Run.
+func (s *RepoService) openAtLoginState() bool {
+	s.trayMu.RLock()
+	reader := s.openAtLoginReader
+	s.trayMu.RUnlock()
+	if reader != nil {
+		return reader()
+	}
+	if mygo.App.IsReady() {
+		return mygo.App.OpenAtLogin()
+	}
+	if err := s.setup(); err != nil {
+		return false
+	}
+	return s.store.OpenAtLogin()
+}
+
+func (s *RepoService) syncTray() {
+	s.trayMu.RLock()
+	fn := s.traySync
+	s.trayMu.RUnlock()
+	if fn != nil {
+		fn()
+	}
+}
+
+// SetOpenAtLogin enables or disables starting the app automatically when the
+// user logs in.
+func (s *RepoService) SetOpenAtLogin(open bool) error {
+	if err := s.setup(); err != nil {
+		return err
+	}
+	s.trayMu.RLock()
+	writer := s.openAtLoginWriter
+	s.trayMu.RUnlock()
+
+	var err error
+	if writer != nil {
+		err = writer(open)
+	} else if mygo.App.IsReady() {
+		err = mygo.App.SetOpenAtLogin(open)
+	}
+	if err != nil {
+		actual := s.openAtLoginState()
+		_ = s.store.SetOpenAtLogin(actual)
+		s.syncTray()
+		if mygo.App.IsReady() {
+			_ = OpenAtLoginChangedEvent.Broadcast(actual)
+		}
+		return err
+	}
+	if err := s.store.SetOpenAtLogin(open); err != nil {
+		return err
+	}
+	s.syncTray()
+	if mygo.App.IsReady() {
+		_ = OpenAtLoginChangedEvent.Broadcast(open)
+	}
+	return nil
 }
 
 // SetSidebar sets whether the navigation on the left is shown.
@@ -397,7 +474,11 @@ func (s *RepoService) SetLanguage(lang string) error {
 	if err := s.setup(); err != nil {
 		return err
 	}
-	return s.store.SetLanguage(lang)
+	if err := s.store.SetLanguage(lang); err != nil {
+		return err
+	}
+	s.syncTray()
+	return nil
 }
 
 // SetTheme sets how the app is shown.
@@ -431,19 +512,60 @@ func trimSpace(s string) string {
 
 // Run starts the desktop app with this service.
 func Run() {
+	if !mygo.App.RequestSingleInstanceLock() {
+		return
+	}
+
 	svc := &RepoService{}
+	tc := newTrayController(svc)
+	svc.traySync = tc.sync
 	mygo.Bind(svc)
 
+	// quitting is only accessed on the main thread (OnBeforeQuit, OnQuitCanceled, OnClose).
+	quitting := false
+	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) {
+		quitting = true
+	})
+	mygo.App.OnQuitCanceled(func() {
+		quitting = false
+	})
+	mygo.App.OnWillQuit(func(*mygo.QuitEvent) {
+		tc.destroy()
+	})
+	mygo.App.OnWindowAllClosed(func() {
+		if !tc.hasTray() && runtime.GOOS != "darwin" {
+			mygo.App.Quit()
+		}
+	})
+	mygo.App.OnActivate(func(hasVisibleWindows bool) {
+		if !hasVisibleWindows {
+			tc.showWindow()
+		}
+	})
+	mygo.App.OnSecondInstance(func(_ []string, _ string) {
+		tc.showWindow()
+	})
+
 	mygo.App.WhenReady(func() {
+		_ = svc.setup()
+		tc.initTray()
 		win := mygo.NewWindow(mygo.WindowOptions{
 			Title:           "RepoOtter",
 			Width:           1280,
 			Height:          820,
 			MinWidth:        1000,
 			MinHeight:       560,
+			Hidden:          mygo.App.WasOpenedAtLogin() && tc.hasTray(),
 			BackgroundColor: "light-dark(#f5f6f8, #0f1114)",
 			StateKey:        "main",
 			URL:             "/",
+		})
+		tc.setWindow(win)
+		win.OnClose(func(e *mygo.CloseEvent) {
+			if !quitting && tc.hasTray() {
+				e.PreventDefault()
+				win.Hide()
+			}
 		})
 		configureLinkHandling(win)
 	})

@@ -102,6 +102,8 @@ type storeFile struct {
 	DefaultEditor string `json:"defaultEditor,omitempty"`
 	// DefaultTerminal is the preferred terminal ID.
 	DefaultTerminal string `json:"defaultTerminal,omitempty"`
+	// OpenAtLogin remembers whether the user enabled launching at login.
+	OpenAtLogin bool `json:"openAtLogin,omitempty"`
 }
 
 // The errors the store answers with.
@@ -684,7 +686,23 @@ func (s *Store) Settings() model.Settings {
 		Version:         mygo.App.Version(),
 		DefaultEditor:   s.state.DefaultEditor,
 		DefaultTerminal: s.state.DefaultTerminal,
+		OpenAtLogin:     s.state.OpenAtLogin,
 	}
+}
+
+// OpenAtLogin returns whether launching at login is remembered as enabled.
+func (s *Store) OpenAtLogin() bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.state.OpenAtLogin
+}
+
+// SetOpenAtLogin saves whether launching at login is enabled.
+func (s *Store) SetOpenAtLogin(open bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.state.OpenAtLogin = open
+	return s.save()
 }
 
 // SetDefaultOpener sets the preferred editor or terminal ID.

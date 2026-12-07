@@ -1,6 +1,20 @@
 {
-  "latest": "0.2.3-beta",
+  "latest": "0.2.4-beta",
   "releases": [
+    {
+      "version": "0.2.4-beta",
+      "date": "2026-12-08",
+      "notes": {
+        "zh-CN": [
+          "新增常驻系统任务栏/菜单栏功能：关闭窗口后自动隐藏至托盘不退出，支持从托盘菜单唤起主窗口、开关开机启动或彻底退出，并支持单实例防多开。",
+          "新增可配置的开机自动启动：可在顶栏设置弹窗、关于页「启动与常驻」区块或系统托盘菜单随时开启与关闭（三处状态实时同步），开机启动时默认静默驻留后台。"
+        ],
+        "en-US": [
+          "Added system tray / menu bar residency: closing the window hides RepoOtter to the tray instead of quitting, with a localized tray menu to restore the window, toggle launch at login, or quit completely, plus single-instance protection.",
+          "Added configurable launch at login: toggle it from the top bar preferences menu, the About page Startup & Tray section, or the native tray menu (kept in real-time sync), starting silently in the background on login."
+        ]
+      }
+    },
     {
       "version": "0.2.3-beta",
       "date": "2026-12-05",

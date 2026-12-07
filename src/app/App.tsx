@@ -100,7 +100,10 @@ export default function App() {
     version: "0.1.0",
     defaultEditor: "",
     defaultTerminal: "",
+    openAtLogin: false,
   });
+  const [openAtLoginBusy, setOpenAtLoginBusy] = useState(false);
+  const [openAtLoginError, setOpenAtLoginError] = useState<string | null>(null);
   const [options, setOptions] = useState<ScanOptions>({
     root: "",
     maxDepth: 4,
@@ -225,6 +228,34 @@ export default function App() {
       setError(message(e));
     } finally {
       setReclaimRunning(false);
+    }
+  }, []);
+
+  // Keep the open-at-login switch in sync when toggled from the native tray menu.
+  useEffect(() => {
+    const off = events.openAtLoginChanged.on((enabled) => {
+      setSettings((prev) => ({ ...prev, openAtLogin: enabled }));
+      setOpenAtLoginError(null);
+    });
+    return off;
+  }, []);
+
+  const toggleOpenAtLogin = useCallback(async (next: boolean) => {
+    setOpenAtLoginBusy(true);
+    setOpenAtLoginError(null);
+    setSettings((prev) => ({ ...prev, openAtLogin: next }));
+    try {
+      await RepoService.setOpenAtLogin(next);
+    } catch (e) {
+      setOpenAtLoginError(message(e));
+      try {
+        const current = await RepoService.settings();
+        setSettings(current);
+      } catch {
+        setSettings((prev) => ({ ...prev, openAtLogin: !next }));
+      }
+    } finally {
+      setOpenAtLoginBusy(false);
     }
   }, []);
 
@@ -720,6 +751,10 @@ export default function App() {
         scanAllLabel={t2("scanAll")}
         onCancel={cancelScan}
         onOpenPalette={() => setPaletteOpen(true)}
+        openAtLogin={settings.openAtLogin}
+        openAtLoginBusy={openAtLoginBusy}
+        openAtLoginError={openAtLoginError}
+        onToggleOpenAtLogin={(next) => void toggleOpenAtLogin(next)}
       />
 
       <CommandPalette
@@ -831,6 +866,10 @@ export default function App() {
           {view === "about" ? (
             <AboutView
               version={settings.version}
+              openAtLogin={settings.openAtLogin}
+              openAtLoginBusy={openAtLoginBusy}
+              openAtLoginError={openAtLoginError}
+              onToggleOpenAtLogin={(next) => void toggleOpenAtLogin(next)}
               onConfigImported={() => void reloadAll()}
             />
           ) : view === "space" ? (

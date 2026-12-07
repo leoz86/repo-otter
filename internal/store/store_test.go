@@ -190,3 +190,30 @@ func TestStoreUpdateCachedProjectUpdatesAllOverlappingScans(t *testing.T) {
 		}
 	}
 }
+
+func TestStoreKeepsOpenAtLogin(t *testing.T) {
+	dir := t.TempDir()
+	st, err := NewStoreAt(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.OpenAtLogin() || st.Settings().OpenAtLogin {
+		t.Fatal("openAtLogin should default to false")
+	}
+	if err := st.SetOpenAtLogin(true); err != nil {
+		t.Fatal(err)
+	}
+	reloaded, err := NewStoreAt(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reloaded.OpenAtLogin() || !reloaded.Settings().OpenAtLogin {
+		t.Fatal("openAtLogin should persist across reloads")
+	}
+	if err := reloaded.SetOpenAtLogin(false); err != nil {
+		t.Fatal(err)
+	}
+	if reloaded.OpenAtLogin() || reloaded.Settings().OpenAtLogin {
+		t.Fatal("openAtLogin should be false after disabling")
+	}
+}

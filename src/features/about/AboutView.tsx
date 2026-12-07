@@ -176,6 +176,10 @@ const FEATURES: { key: MessageKey; title: MessageKey; Icon: LucideIcon }[] = [
 
 interface Props {
   version: string;
+  openAtLogin: boolean;
+  openAtLoginBusy: boolean;
+  openAtLoginError: string | null;
+  onToggleOpenAtLogin: (next: boolean) => void;
   onConfigImported?: () => void;
 }
 
@@ -213,7 +217,14 @@ function NoteGroups({
 }
 
 /** AboutView tells what the app does, and what it is made of. */
-export function AboutView({ version, onConfigImported }: Props) {
+export function AboutView({
+  version,
+  openAtLogin,
+  openAtLoginBusy,
+  openAtLoginError,
+  onToggleOpenAtLogin,
+  onConfigImported,
+}: Props) {
   const { t } = useI18n();
   const [backupBusy, setBackupBusy] = useState(false);
   const [backupMsg, setBackupMsg] = useState<string | null>(null);
@@ -388,6 +399,56 @@ export function AboutView({ version, onConfigImported }: Props) {
             </div>
           </div>
         </header>
+
+        <section>
+          <h2 className="pb-3 text-[10px] font-semibold tracking-wider text-faint uppercase">
+            {t("startupSection")}
+          </h2>
+          <div className="divide-y divide-line rounded-lg border border-line bg-panel">
+            <div className="flex items-center justify-between gap-4 px-4 py-3">
+              <div className="min-w-0">
+                <div className="text-[12px] font-medium text-ink">
+                  {t("openAtLogin")}
+                </div>
+                <p className="mt-0.5 text-[11px] leading-5 text-muted">
+                  {t("openAtLoginHint")}
+                </p>
+                {openAtLoginError && (
+                  <p className="mt-1 text-[11px] leading-5 text-danger">
+                    {openAtLoginError}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={openAtLogin}
+                aria-label={t("openAtLogin")}
+                disabled={openAtLoginBusy}
+                onClick={() => onToggleOpenAtLogin(!openAtLogin)}
+                className={cx(
+                  "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors disabled:opacity-50",
+                  openAtLogin ? "bg-accent" : "bg-line-strong",
+                )}
+              >
+                <span
+                  className={cx(
+                    "inline-block h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform",
+                    openAtLogin ? "translate-x-[18px]" : "translate-x-[3px]",
+                  )}
+                />
+              </button>
+            </div>
+            <div className="px-4 py-3">
+              <div className="text-[12px] font-medium text-ink">
+                {t("trayResidentTitle")}
+              </div>
+              <p className="mt-0.5 text-[11px] leading-5 text-muted">
+                {t("trayResidentHint")}
+              </p>
+            </div>
+          </div>
+        </section>
 
         <section>
           <h2 className="pb-3 text-[10px] font-semibold tracking-wider text-faint uppercase">

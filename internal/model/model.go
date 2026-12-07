@@ -300,6 +300,8 @@ type Settings struct {
 	DefaultEditor string `json:"defaultEditor"`
 	// DefaultTerminal is the ID of the user's preferred terminal.
 	DefaultTerminal string `json:"defaultTerminal"`
+	// OpenAtLogin tells whether the app starts automatically when the user logs in.
+	OpenAtLogin bool `json:"openAtLogin"`
 }
 
 // CustomOpener is a user-defined command to open a project in an editor or

@@ -463,6 +463,14 @@ export const zh = {
   rootExcludesCount: "已排除 {count} 项",
   refreshProject: "刷新该项目",
   refreshingProject: "正在刷新…",
+
+  // 启动与常驻
+  appSettings: "应用设置",
+  startupSection: "启动与常驻",
+  openAtLogin: "开机自动启动",
+  openAtLoginHint: "登录系统时自动在后台静默启动，可在任务栏图标随时打开",
+  trayResidentTitle: "常驻任务栏",
+  trayResidentHint: "关闭窗口后会隐藏到系统任务栏，点击托盘图标可恢复窗口或彻底退出",
 } as const;
 
 /** zhTW is the Traditional Chinese interface. It was made from the
@@ -895,6 +903,13 @@ export const zhTW: Record<MessageKey, string> = {
   "rootExcludesCount": "已排除 {count} 項",
   "refreshProject": "重新整理此專案",
   "refreshingProject": "正在重新整理…",
+
+  "appSettings": "應用設定",
+  "startupSection": "啟動與常駐",
+  "openAtLogin": "開機自動啟動",
+  "openAtLoginHint": "登入系統時自動在背景靜默啟動，可從工作列圖示隨時開啟",
+  "trayResidentTitle": "常駐工作列",
+  "trayResidentHint": "關閉視窗後會隱藏到系統工作列，點擊托盤圖示可恢復視窗或徹底結束",
 };
 
 /** MessageKey is every piece of text of the interface. */
@@ -1343,6 +1358,13 @@ export const en: Record<MessageKey, string> = {
   rootExcludesCount: "{count} excluded",
   refreshProject: "Refresh project",
   refreshingProject: "Refreshing…",
+
+  appSettings: "Preferences",
+  startupSection: "Startup & tray",
+  openAtLogin: "Launch at login",
+  openAtLoginHint: "Start silently in the background when you sign in, ready from the tray icon",
+  trayResidentTitle: "Runs in system tray",
+  trayResidentHint: "Closing the window hides it to the menu bar or system tray. Quit from the tray menu to exit completely.",
 };
 
 /** ja is the Japanese interface. */
@@ -1774,6 +1796,13 @@ export const ja: Record<MessageKey, string> = {
   "rootExcludesCount": "{count} 件を除外",
   "refreshProject": "このプロジェクトを更新",
   "refreshingProject": "更新中…",
+
+  "appSettings": "アプリ設定",
+  "startupSection": "起動と常駐",
+  "openAtLogin": "ログイン時に自動起動",
+  "openAtLoginHint": "ログイン時にバックグラウンドで自動起動し、トレイアイコンからいつでも開けます",
+  "trayResidentTitle": "システムトレイ常駐",
+  "trayResidentHint": "ウィンドウを閉じるとシステムトレイに常駐します。完全に終了するにはトレイメニューから終了してください。",
 };
 
 /** translate gives the text of a key in a language. */

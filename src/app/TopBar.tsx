@@ -6,6 +6,7 @@ import {
   Moon,
   RefreshCw,
   Search,
+  Settings,
   Sun,
   X,
 } from "lucide-react";
@@ -34,6 +35,10 @@ interface Props {
   onScan: (force?: boolean) => void;
   onCancel: () => void;
   onOpenPalette: () => void;
+  openAtLogin: boolean;
+  openAtLoginBusy: boolean;
+  openAtLoginError: string | null;
+  onToggleOpenAtLogin: (next: boolean) => void;
 }
 
 /** TopBar is the bar at the top of the window. */
@@ -52,6 +57,10 @@ export function TopBar({
   onScan,
   onCancel,
   onOpenPalette,
+  openAtLogin,
+  openAtLoginBusy,
+  openAtLoginError,
+  onToggleOpenAtLogin,
 }: Props) {
   const { t } = useI18n();
 
@@ -133,6 +142,13 @@ export function TopBar({
         <LanguageMenu />
 
         <ThemeMenu />
+
+        <SettingsMenu
+          openAtLogin={openAtLogin}
+          busy={openAtLoginBusy}
+          error={openAtLoginError}
+          onToggleOpenAtLogin={onToggleOpenAtLogin}
+        />
 
         <button
           onClick={(e) => onScan(e.shiftKey)}
@@ -328,6 +344,115 @@ function LanguageMenu() {
               {option.key === lang && <Check size={12} className="shrink-0 text-accent" />}
             </button>
           ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** SettingsMenu exposes quick startup and tray preferences in the top bar. */
+function SettingsMenu({
+  openAtLogin,
+  busy,
+  error,
+  onToggleOpenAtLogin,
+}: {
+  openAtLogin: boolean;
+  busy: boolean;
+  error: string | null;
+  onToggleOpenAtLogin: (next: boolean) => void;
+}) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (event: MouseEvent) => {
+      if (!box.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div className="relative" ref={box}>
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        title={t("appSettings")}
+        aria-label={t("appSettings")}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        className={cx(
+          "grid h-7 w-7 place-items-center rounded-lg border transition",
+          open
+            ? "border-accent bg-accent-soft text-accent"
+            : "border-line text-muted hover:text-ink",
+        )}
+      >
+        <Settings size={13} />
+      </button>
+
+      {open && (
+        <div
+          role="dialog"
+          aria-label={t("appSettings")}
+          className="absolute top-9 right-0 z-50 w-72 rounded-lg border border-line bg-panel p-3 shadow-lg"
+        >
+          <div className="mb-2 text-[10px] font-semibold tracking-wider text-faint uppercase">
+            {t("startupSection")}
+          </div>
+
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-[12px] font-medium text-ink">
+                {t("openAtLogin")}
+              </div>
+              <p className="mt-0.5 text-[11px] leading-4 text-muted">
+                {t("openAtLoginHint")}
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={openAtLogin}
+              aria-label={t("openAtLogin")}
+              disabled={busy}
+              onClick={() => onToggleOpenAtLogin(!openAtLogin)}
+              className={cx(
+                "relative mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors disabled:opacity-50",
+                openAtLogin ? "bg-accent" : "bg-line-strong",
+              )}
+            >
+              <span
+                className={cx(
+                  "inline-block h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform",
+                  openAtLogin ? "translate-x-[18px]" : "translate-x-[3px]",
+                )}
+              />
+            </button>
+          </div>
+
+          {error && (
+            <p className="mt-2 text-[11px] leading-4 text-danger">{error}</p>
+          )}
+
+          <div className="mt-3 border-t border-line pt-2.5">
+            <div className="text-[11px] font-medium text-ink">
+              {t("trayResidentTitle")}
+            </div>
+            <p className="mt-0.5 text-[11px] leading-4 text-faint">
+              {t("trayResidentHint")}
+            </p>
+          </div>
         </div>
       )}
     </div>

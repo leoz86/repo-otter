@@ -558,6 +558,8 @@ export interface Settings {
   defaultEditor: string;
   /** DefaultTerminal is the ID of the user's preferred terminal. */
   defaultTerminal: string;
+  /** OpenAtLogin tells whether the app starts automatically when the user logs in. */
+  openAtLogin: boolean;
 }
 
 /** SpaceAnalysis is where the space of a project goes. */
@@ -887,6 +889,11 @@ export const RepoService = {
   /** SetNote keeps what the user wrote about the project at path. */
   setNote: bind<[string, string], void>("RepoService.SetNote", (path: string, note: string) => [path, note]),
   /**
+   * SetOpenAtLogin enables or disables starting the app automatically when the
+   * user logs in.
+   */
+  setOpenAtLogin: bind<[boolean], void>("RepoService.SetOpenAtLogin", (open: boolean) => [open]),
+  /**
    * SetPinned keeps the project at path at the top of the list, or takes it
    * off the top.
    */
@@ -952,4 +959,10 @@ export const events = {
   scanProgress: event<ScanProgress>("scanProgress"),
   /** SelfUpdateProgressEvent 在自更新下载时发出。 */
   selfUpdateProgress: event<SelfUpdateProgress>("selfUpdateProgress"),
+  /**
+   * OpenAtLoginChangedEvent is broadcast whenever the open-at-login setting
+   * changes (including from the native system tray menu) so the frontend UI
+   * stays in sync.
+   */
+  openAtLoginChanged: event<boolean>("openAtLoginChanged"),
 } as const;
